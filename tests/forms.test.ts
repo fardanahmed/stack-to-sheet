@@ -619,18 +619,30 @@ test('one form or several joined ones: the person says it, and the guess is only
     await readForms([all], engine, { as: 'forms' }),
     await readForms([all], engine, { as: 'pages' }),
   ];
-  assert.deepEqual(guess.joined, [{ from: all, pages: 6, forms: 6, as: 'pages' }]);
-  assert.equal(only(guess.forms).rows.length, 1);
-  assert.deepEqual(forms.joined, [{ from: all, pages: 6, forms: 6, as: 'forms' }]);
-  assert.deepEqual(column(forms.forms), people);
+  // Six names are six people, whatever the pages count.
+  for (const { joined, forms: six } of [guess, forms]) {
+    assert.deepEqual(joined, [{ from: all, pages: 6, forms: 6, as: 'forms' }]);
+    assert.deepEqual(column(six), people);
+  }
+  assert.deepEqual(pages.joined, [{ from: all, pages: 6, forms: 6, as: 'pages' }]);
   assert.deepEqual(only(pages.forms).columns, ['name', 'name (2)', 'name (3)', 'name (4)', 'name (5)', 'name (6)']);
 
-  // The other way round: a page for each week without a number, taken for three people.
-  const sheet = { 'a.pdf': await weeks(['8', '7', '8'], () => 'Hours') };
-  assert.deepEqual(
-    (await read(sheet)).joined.map(({ pages, forms, as }) => [pages, forms, as]),
-    [[3, 3, 'forms']],
+  // One name on all pages: the number decides. Without one it is taken for three forms.
+  for (const [says, as] of [
+    [(n: number) => `Week ${n}`, 'pages'],
+    [() => 'Hours', 'forms'],
+  ] as const) {
+    const { joined } = await read({ 'a.pdf': await weeks(['8', '7', '8'], says) });
+    assert.deepEqual(
+      joined.map(({ pages, forms, as }) => [pages, forms, as]),
+      [[3, 3, as]],
+    );
+  }
+  // A date is no name: this is one person's sheet.
+  const dated = await Promise.all(
+    ['3 April 2026', '10 April 2026'].map((from, i) => makeForm({ from, who: 'Ana' }, { change: print(i + 1, 2) })),
   );
+  assert.equal((await read({ 'a.pdf': await join(dated) })).joined[0]!.as, 'pages');
 
   // Nothing to ask: one page, the same answer on every page, names that only joining gives, and forms that don't fit.
   for (const file of [

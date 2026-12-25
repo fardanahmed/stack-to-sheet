@@ -2,7 +2,7 @@
 
 ![Six filled forms beside a table. One amount is marked, and a note asks which of two amounts is right.](public/og.png)
 
-Drop your filled PDF forms and get one spreadsheet with a row for each form. It shows you what looks wrong before you use it. It runs in the browser: no server, no account, and the files stay on your computer.
+Drop your filled PDF forms and get one spreadsheet with a row for each form. It shows you what looks wrong before you use it. It runs in the browser: no server, no account, and the files stay on your device.
 
 Try it: https://fardanahmed.github.io/stack-to-sheet/
 
@@ -62,7 +62,7 @@ tableCsv(toTables(forms).tables[0]);
 ## What it does not do
 
 - Only PDFs with form fields. No scans, no printed PDFs, no password, no forms of Adobe LiveCycle that have no normal fields.
-- A wrong name that looks like a name gets through.
+- It can't know that a name is misspelt.
 - The page is compared for text fields, not for lists. A value that the file never draws is an empty place in the picture too.
 - A date needs an English month name or numbers. Two digits for a year are read as Excel does: 29 is 2029, 30 is 1930.
 - A column is called what the form calls the field, or what is printed beside it. If neither is clear, the form's own name stays, such as `f1_03[0]`.

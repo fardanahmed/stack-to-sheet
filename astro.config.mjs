@@ -10,7 +10,7 @@ export default defineConfig({
   integrations: [react(), sitemap()],
   devToolbar: { enabled: false },
   security: {
-    // "The files stay on your computer" is a rule here and not only a sentence: the browser refuses every other address.
+    // "Your files stay on your device" is a rule here and not only a sentence: the browser refuses every other address.
     csp: {
       directives: [
         "default-src 'none'",

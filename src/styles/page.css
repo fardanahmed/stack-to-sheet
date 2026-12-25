@@ -897,6 +897,19 @@ footer .mu {
 .own .t td.now span {
   box-shadow: 0 0 0 2px var(--ink);
 }
+.own .t .who {
+  position: sticky;
+  left: 0;
+  max-width: 9rem;
+  background: #fff;
+  box-shadow: 1px 0 0 #d5e0ef;
+}
+.own .t th.who {
+  z-index: 2;
+  box-shadow:
+    1px 0 0 #d5e0ef,
+    inset 0 -1.5px var(--ink);
+}
 .own .notes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1124,7 +1137,7 @@ footer .mu {
   main {
     overflow-x: clip;
   }
-  nav a:not(:last-child) {
+  nav a:not(:first-child) {
     display: none;
   }
   .first:before {
@@ -1159,14 +1172,17 @@ footer .mu {
     margin-top: 1rem;
   }
   .try {
-    order: 3;
+    order: 5;
   }
   .work {
     order: 4;
   }
-  .free {
-    order: 5;
-    margin-top: 1rem;
+  .act .free {
+    order: 3;
+  }
+  .act .free span,
+  .own .t:has(.who:not(.c0)) .c0 {
+    display: none;
   }
   h1 {
     font-size: min(1.875rem, 7.9vw);

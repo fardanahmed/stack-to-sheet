@@ -62,7 +62,7 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
   const asked = next?.kind === kind ? next.doubt : undefined;
   const part = turned.part ?? Math.floor((asked?.row ?? 0) / ROWS);
   const from = part * ROWS;
-  const ready = tables.reduce((sum, { rows, doubts }) => sum + rows.length - new Set(doubts.map((d) => d.row)).size, 0);
+  const ready = tables.reduce((sum, table) => sum + table.rows.length - waits(table, stack.joined).size, 0);
   const left = open.length + stack.joined.length;
 
   // Asked at the moment somebody goes: a download changes `saved`, and draws nothing.
@@ -215,7 +215,9 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
         {tables.length > 1 ? `Download CSV of table ${kind + 1}` : 'Download CSV'}
       </button>
       {stack.own && open.length > 0 && (
-        <p className="free">{count(open.length, 'cell stays', 'cells stay')} empty. The last column says why.</p>
+        <p className="free">
+          {count(open.length, 'cell stays', 'cells stay')} empty in the download. Its last column says why.
+        </p>
       )}
       {stack.own && steps.length > 0 && (
         <button className="ol" onClick={undo}>
@@ -274,9 +276,11 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
           <span className="small">{stack.own ? 'Choose more PDF forms' : 'Choose your PDF forms'}</span>
         </label>
         <button className="try" id="try" onClick={replay} disabled={!!reading}>
-          {!stack.own ? 'Run the six sample forms again' : table ? 'Clear the table' : 'Back to the six sample forms'}
+          {!stack.own ? 'Watch the six sample forms go in' : table ? 'Clear the table' : 'Back to the six sample forms'}
         </button>
-        <p className="free">Free. You don't need Acrobat or an account. The files stay on your computer.</p>
+        <p className="free">
+          Free. Your files stay on your device.<span> You don't need Acrobat or an account.</span>
+        </p>
       </div>
       {reading ? (
         <div className="reading">
@@ -302,7 +306,7 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
                 ))}
               </div>
             )}
-            {table && <Sheet table={table} from={from} at={asked} own={stack.own} />}
+            {table && <Sheet table={table} from={from} at={asked} own={stack.own} joined={stack.joined} />}
             {table && table.rows.length > ROWS && (
               <p className="parts">
                 Rows {from + 1} to {Math.min(from + ROWS, table.rows.length)} of{' '}
@@ -362,10 +366,24 @@ function Pile({ forms }: { forms: Form[] }) {
   );
 }
 
-function Sheet({ table, from, at, own }: { table: Table; from: number; at?: Doubt; own: boolean }) {
+/** The rows that somebody still has to say something about. */
+const waits = ({ rows, doubts }: Table, joined: Joined[]) =>
+  new Set([
+    ...doubts.map(({ row }) => row),
+    ...rows.flatMap(({ form }, r) => (joined.some((one) => one.from === form.from) ? r : [])),
+  ]);
+
+/** The column that says whose row it is: the first one with words in it. */
+const whose = ({ rows, columns }: Table) =>
+  columns.findIndex((_, c) => rows.some(({ cells }) => cells[c]!.is === 'text' && /\p{L}{2}/u.test(cells[c]!.value)));
+
+type SheetProps = { table: Table; from: number; at?: Doubt; own: boolean; joined: Joined[] };
+
+function Sheet({ table, from, at, own, joined }: SheetProps) {
   const box = useRef<HTMLDivElement>(null);
   const cell = useRef<HTMLTableCellElement>(null);
-  const waits = new Set(table.doubts.map(({ row }) => row));
+  const open = waits(table, joined);
+  const who = whose(table) + 1;
   const numbers = table.columns.map((_, c) => table.rows.some(({ cells }) => cells[c]!.is === 'number'));
   // The cell that is asked about comes into view, and only the table moves for it.
   useEffect(() => {
@@ -384,7 +402,7 @@ function Sheet({ table, from, at, own }: { table: Table; from: number; at?: Doub
               <span className="vh">Ready</span>
             </th>
             {['File', ...table.columns].map((name, c) => (
-              <th key={c} className={`c${c}${numbers[c - 1] ? ' n' : ''}`}>
+              <th key={c} className={`c${c}${numbers[c - 1] ? ' n' : ''}${c === who ? ' who' : ''}`}>
                 {name}
               </th>
             ))}
@@ -394,16 +412,16 @@ function Sheet({ table, from, at, own }: { table: Table; from: number; at?: Doub
           {table.rows.slice(from, from + ROWS).map(({ file, cells }, i) => {
             const row = from + i;
             return (
-              <tr key={row} className={waits.has(row) ? 'rq' : ''} style={{ '--n': i } as CSSProperties}>
-                <td className="st">{!waits.has(row) && <Tick />}</td>
-                <td className="c0">{file}</td>
+              <tr key={row} className={open.has(row) ? 'rq' : ''} style={{ '--n': i } as CSSProperties}>
+                <td className="st">{!open.has(row) && <Tick />}</td>
+                <td className={who ? 'c0' : 'c0 who'}>{file}</td>
                 {cells.map(({ value, is }, c) => {
                   const asked = at?.row === row && at.column === table.columns[c];
                   return (
                     <td
                       key={c}
                       ref={asked ? cell : undefined}
-                      className={`c${c + 1}${numbers[c] ? ' n' : ''}${is === 'open' ? ' q' : ''}${asked ? ' now' : ''}`}
+                      className={`c${c + 1}${numbers[c] ? ' n' : ''}${is === 'open' ? ' q' : ''}${asked ? ' now' : ''}${c + 1 === who ? ' who' : ''}`}
                     >
                       {is === 'open' ? <span id={asked ? 'cell' : undefined}>{value}</span> : value}
                     </td>
@@ -475,10 +493,10 @@ function Found({ stack: { problems, forms, note }, table }: { stack: Stack; tabl
   );
 }
 
-/** Whose value it is: the first text of its row, as long as it can stand in a sentence. */
-function owner({ rows }: Table, { row, form }: Doubt): string {
-  const text = rows[row]!.cells.find(({ value, is }) => is === 'text' && /\p{L}{2}/u.test(value))?.value;
-  return text && text.length <= 40 && !text.includes('\n') ? text : form.file;
+/** Whose value it is, as long as that can stand in a sentence. */
+function owner(table: Table, { row, form }: Doubt): string {
+  const { value = '', is } = table.rows[row]!.cells[whose(table)] ?? {};
+  return is === 'text' && /\p{L}{2}/u.test(value) && value.length <= 40 && !value.includes('\n') ? value : form.file;
 }
 
 /** "amount" is enough when there is only one column of them. */
@@ -525,8 +543,8 @@ function Ask({ table, doubt, all, own, answer, skip }: AskProps) {
         {own && <b>{doubt.column}: </b>}
         {pair ? (
           <>
-            The file <span className="nw">{form.file}</span> says {file}. On screen the form shows {pages.join(' and ')}
-            .
+            When you open <span className="nw">{form.file}</span> you see {pages.join(' and ')}. Saved in the file is{' '}
+            {file}.
           </>
         ) : (
           <>
@@ -537,7 +555,7 @@ function Ask({ table, doubt, all, own, answer, skip }: AskProps) {
       {pair && alike.length > 1 && (
         <label className="all">
           <input type="checkbox" checked={forAll} onChange={() => setForAll(!forAll)} />
-          Use this answer for all {alike.length} questions like this.
+          Use this answer for {alike.length === 2 ? 'both' : `all ${alike.length}`} questions like this.
         </label>
       )}
       <div className="pick">
@@ -555,6 +573,11 @@ function Ask({ table, doubt, all, own, answer, skip }: AskProps) {
             <b>{choice.says}</b>
           </button>
         ))}
+        {own && choices.length === 1 && (
+          <button onClick={() => setTyping(true)}>
+            <b>Type it yourself</b>
+          </button>
+        )}
       </div>
       {typing && (
         <form
@@ -578,7 +601,7 @@ function Ask({ table, doubt, all, own, answer, skip }: AskProps) {
             Look at the form
           </button>
         )}
-        {own && !typing && (
+        {own && !typing && choices.length > 1 && (
           <button className="ol" onClick={() => setTyping(true)}>
             Type it yourself
           </button>

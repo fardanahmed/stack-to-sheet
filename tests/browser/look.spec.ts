@@ -67,6 +67,22 @@ test('the first screen shows the question and its row, the headline, and the but
   }
 });
 
+test('on a phone the name stays in view while the table moves under it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'my own forms');
+  const box = page.locator('.own .box');
+  await box.evaluate((e) => e.scrollTo({ left: e.scrollWidth, behavior: 'instant' }));
+  const [table, name, last] = await Promise.all(
+    ['.own .box', '.t tbody tr:first-child .who', '.t tbody tr:first-child td:last-child'].map((place) =>
+      page.locator(place).boundingBox(),
+    ),
+  );
+  await expect(page.locator('.t tbody tr:first-child .who')).toHaveText('Ana');
+  expect(Math.abs(name!.x - table!.x)).toBeLessThan(2);
+  expect(last!.x).toBeGreaterThanOrEqual(name!.x + name!.width - 1);
+  await expect(page.locator('.t .c0').first()).toBeHidden();
+});
+
 test('somebody who wants no motion has the whole table at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'first screen');

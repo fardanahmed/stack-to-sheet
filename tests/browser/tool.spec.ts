@@ -58,7 +58,7 @@ test('the six samples: one question, one press, and the download has the answer'
 
   // The opening is over once it has run. It doesn't start again when somebody turns the phone.
   await expect(page.locator('.play')).toHaveCount(0);
-  await button(page, 'Run the six sample forms again').click();
+  await button(page, 'Watch the six sample forms go in').click();
   await expect(page.locator('.play')).toHaveCount(1);
   await expect(status(page)).toHaveText(['6 sample forms', '5 rows ready', '1 question']);
   await button(page, /Saved in the file/).click();
@@ -92,7 +92,7 @@ test('a stack of my own: what is read, what is asked, what is said, and nothing 
     'Empty: date in dora.pdf',
   ]);
   // The download is there before the question is answered: the cell is empty then, and it says why.
-  await expect(page.getByText('1 cell stays empty. The last column says why.')).toBeVisible();
+  await expect(page.getByText('1 cell stays empty in the download. Its last column says why.')).toBeVisible();
   expect(lines((await download(page, 'Download CSV')).text)[3]).toBe(
     'cy.pdf,Cy,2026-03-25,,"total: The file says 1.500,00, the form shows 1.050,00."',
   );
@@ -186,14 +186,24 @@ test('one file with several pages: six forms or one, and one press changes it', 
     for (const sheet of await all.copyPages(one, [0])) all.addPage(sheet);
   }
   const joined = pdf('all.pdf', await all.save());
-  await add(page, [joined, pdf('dora.pdf', await makeForm({ name: 'Dora' }))]);
+  const dora = pdf('dora.pdf', await makeForm({ name: 'Dora' }));
+  await add(page, [joined, dora]);
   await expect(question(page)).toHaveText('How many forms are in all.pdf?');
   await expect(page.locator('.why')).toHaveText(
-    'The same fields come again on every page. It looks like one form with 3 pages.',
+    'The same fields come again on every page. It looks like 3 forms, one on each page.',
   );
-  // What it looks like is the first of the two.
-  await expect(page.locator('.pick button').first()).toHaveText('One row1 form');
+  // What it looks like is the first of the two. Until somebody has said it, none of these rows is ready.
+  await expect(page.locator('.pick button').first()).toHaveText('A row for each3 forms');
+  await expect(status(page)).toHaveText(['4 forms', '1 row ready', '1 question']);
+  await expect(page.locator('.t tbody .tk')).toHaveCount(1);
+  await button(page, /One row/).click();
   await expect(page.locator('.kinds p')).toHaveText('These are 2 different forms, so there are 2 tables.');
+  await expect(status(page)).toHaveText(['2 forms', '2 rows ready', 'no question left']);
+  expect(await rows(page)).toEqual([['all.pdf', 'Ana', 'Ben', 'Cy']]);
+
+  // The guess was right: it stays, and the file is not read again.
+  await button(page, 'Clear the table').click();
+  await add(page, [joined, dora]);
   await button(page, /A row for each/).click();
   await expect(status(page)).toHaveText(['4 forms', '4 rows ready', 'no question left']);
   expect(await rows(page)).toEqual([
@@ -202,12 +212,6 @@ test('one file with several pages: six forms or one, and one press changes it', 
     ['all.pdf, page 3', 'Cy'],
     ['dora.pdf', 'Dora'],
   ]);
-
-  // The guess was right: it stays.
-  await button(page, 'Clear the table').click();
-  await add(page, [joined]);
-  await button(page, /One row/).click();
-  await expect(status(page)).toHaveText(['1 form', '1 row ready', 'no question left']);
 });
 
 test('two kinds of forms: two tables on the page, two sheets in one Excel file', async ({ page }) => {

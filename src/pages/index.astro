@@ -19,7 +19,7 @@ const typed = forms[0]!.fields;
 
 <Page
   title="PDF forms to Excel, many at once, free | Stack to Sheet"
-  description="Drop your filled PDF forms and get one spreadsheet with a row for each form. Free, without Acrobat or an account, and the files stay on your computer."
+  description="Drop your filled PDF forms and get one spreadsheet with a row for each form. Free, without Acrobat or an account, and the files stay on your device."
 >
   <header>
     <a class="logo" href={base}><Tick />Stack to Sheet</a>
@@ -40,7 +40,7 @@ const typed = forms[0]!.fields;
             <div><span>Start date, grant-01</span><b>03/04/2026</b></div>
             <div><span>Start date, grant-02</span><b>24/03/2026</b></div>
           </div>
-          <p><b>03/04/2026.</b> 3 April or 4 March? If another form in the stack says 24/03, it knows, and doesn't ask.</p>
+          <p><b>03/04/2026.</b> 3 April or 4 March? If another form in the stack says 24/03, the day comes first, so it doesn't ask.</p>
           <div class="nt hand"><Tick /><span><span class="nw"><b class="n">2026-04-03</b>.</span> No question.</span></div>
         </li>
         <li class="case">
@@ -57,10 +57,10 @@ const typed = forms[0]!.fields;
             <div><span>Amount asked, shown on the form</span><b class="m">1,050.00</b></div>
           </div>
           <p>
-            <b>The file <span class="nw">grant-04.pdf</span> says 1,500.00. On screen the form shows 1,050.00.</b> That happens
-            when a program changes a PDF and doesn't draw it again. You see both and pick one.
+            <b>When you open <span class="nw">grant-04.pdf</span> you see 1,050.00. Saved in the file is 1,500.00.</b> Some
+            programs change the value in a PDF and leave the old one on the page. You see both and pick one.
           </p>
-          <div class="nt hand"><span><b class="n">1500.00</b> or <b class="n">1050.00</b>? You pick one.</span></div>
+          <div class="nt hand"><span><b class="n">1500.00</b> or <b class="n">1050.00</b>?</span></div>
         </li>
         <li class="case">
           <div class="fl"><div><span>People reached, report-07</span><b class="e">&nbsp;</b></div></div>
@@ -149,7 +149,7 @@ const typed = forms[0]!.fields;
             <p class="ex"><b>locked.pdf</b>This file has a password. Save a copy without it, and add the copy.</p>
           </li>
           <li>
-            <p>It finds values that look wrong. A wrong name that looks like a name gets through.</p>
+            <p>It finds values that look wrong. It can't know that a name is misspelt.</p>
             <p class="ex ok">
               <Tick /><b>grant-02.pdf</b>Applicant: Porto Repiar Workshop<i class="hand">a typing slip on the form, it goes through</i>
             </p>
@@ -163,7 +163,9 @@ const typed = forms[0]!.fields;
           scanned page and check the doubtful fields.
         </p>
         <a href={`${desk}viewer/`}>Open Review Desk</a>
-        <p>When should a person check? <i>You get one number. Below it, a person checks.</i></p>
+        <p>
+          A reader says how sure it is, in per cent. <i>See for each limit how many fields a person checks, and how many wrong ones nobody sees.</i>
+        </p>
         <a href={`${desk}threshold/`}>When to ask a person</a>
       </div>
     </section>

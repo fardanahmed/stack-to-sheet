@@ -1,5 +1,6 @@
 import { labelOf, printed, speaks, type Rect } from './labels.ts';
 import { openPdf } from './pdf.ts';
+import { days } from './dates.ts';
 import { boxAround, CannotRead, type Box, type Size } from './shape.ts';
 
 /** `open` waits for a person. `text` stays as it was written. */
@@ -183,7 +184,12 @@ async function split(
   const length = keys.findIndex(
     (_, n) => n > 0 && keys.length % n === 0 && keys.every((key, i) => key === keys[i % n]),
   );
-  const one = !numbered && (!other || (as ? as === 'pages' : await countOn(keys, print)));
+  // Another name on every form, whatever numbers are printed: these are several people.
+  const name = (page: Place[]) =>
+    inOrder(page).find(({ on, value }) => on === undefined && /\p{L}{2}/u.test(value) && !days(value).length)?.value;
+  const names = length > 0 ? pages.flatMap((page, n) => (n % length ? [] : [name(page)])) : [undefined];
+  const people = !names.includes(undefined) && new Set(names).size === names.length;
+  const one = !numbered && (!other || (as ? as === 'pages' : !people && (await countOn(keys, print))));
   // Names with a number behind them come from joining only, and the same answers on every page are one form.
   const doubt: Omit<Joined, 'from'> | undefined =
     !numbered && other && length > 0
