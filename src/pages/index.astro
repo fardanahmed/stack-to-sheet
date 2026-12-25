@@ -1,0 +1,177 @@
+---
+import { Tick } from '../components/Tick.tsx';
+import { Tool } from '../components/Tool.tsx';
+import Page from '../layouts/Page.astro';
+import { toRows, toTables } from '../lib/table.ts';
+import { readSamples } from '../samples.ts';
+
+const base = import.meta.env.BASE_URL;
+const code = 'https://github.com/fardanahmed/stack-to-sheet';
+const contact = 'https://fardanahmed.github.io/#contact';
+const desk = 'https://fardanahmed.github.io/review-desk/';
+
+const forms = await readSamples();
+const samples = forms.map(({ file, fields }) => ({ file, fields }));
+const [head, ...rows] = toRows(toTables(forms).tables[0]!).map((row) => row.map(({ value }) => value));
+const waits = rows.findIndex((row) => row.at(-1));
+const typed = forms[0]!.fields;
+---
+
+<Page
+  title="PDF forms to Excel, many at once, free | Stack to Sheet"
+  description="Drop your filled PDF forms and get one spreadsheet with a row for each form. Free, without Acrobat or an account, and the files stay on your computer."
+>
+  <header>
+    <a class="logo" href={base}><Tick />Stack to Sheet</a>
+    <nav aria-label="On this page">
+      <a href="#paper">Forms on paper</a><a href="#dev">For developers</a><a href={code}>Code on GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <script is:inline src={`${base}early.js`}></script>
+    <Tool client:load samples={samples} folder={`${base}samples/`} />
+    <noscript><p class="off">This page needs JavaScript to read your forms.</p></noscript>
+
+    <section class="asks" id="asks">
+      <h2>It asks you only when it has to</h2>
+      <ul class="cases">
+        <li class="case">
+          <div class="fl">
+            <div><span>Start date, grant-01</span><b>03/04/2026</b></div>
+            <div><span>Start date, grant-02</span><b>24/03/2026</b></div>
+          </div>
+          <p><b>03/04/2026.</b> 3 April or 4 March? If another form in the stack says 24/03, it knows, and doesn't ask.</p>
+          <div class="nt hand"><Tick /><span><span class="nw"><b class="n">2026-04-03</b>.</span> No question.</span></div>
+        </li>
+        <li class="case">
+          <div class="fl">
+            <div><span>Amount asked</span><b>1.234</b></div>
+            <div><span>Amount asked, next form</span><b>2.150,50</b></div>
+          </div>
+          <p><b>1.234.</b> One thousand or one and a bit? It looks at the rest of the column first.</p>
+          <div class="nt hand"><Tick /><span><b class="n">1234</b>. No question.</span></div>
+        </li>
+        <li class="case">
+          <div class="fl">
+            <div><span>Amount asked, saved in the file</span><b class="m">1,500.00</b></div>
+            <div><span>Amount asked, shown on the form</span><b class="m">1,050.00</b></div>
+          </div>
+          <p>
+            <b>The file <span class="nw">grant-04.pdf</span> says 1,500.00. On screen the form shows 1,050.00.</b> That happens
+            when a program changes a PDF and doesn't draw it again. You see both and pick one.
+          </p>
+          <div class="nt hand"><span><b class="n">1500.00</b> or <b class="n">1050.00</b>? You pick one.</span></div>
+        </li>
+        <li class="case">
+          <div class="fl"><div><span>People reached, report-07</span><b class="e">&nbsp;</b></div></div>
+          <p><b>Nothing filled in.</b> You see where, and in which file.</p>
+          <div class="nt hand"><span>Empty: People reached in <span class="nw">report-07.pdf</span></span></div>
+        </li>
+      </ul>
+      <div class="rest">
+        <div>
+          <p><b>Everything else goes straight into the table: one row for each form, the columns in the order of the form.</b></p>
+          <p>
+            If one file is broken, the others still go in. Dates come out as 2026-04-03 and amounts as 1050.00. A cell that still
+            waits for you is empty, and the last column says why.
+          </p>
+        </div>
+        <figure>
+          <figcaption>
+            From the download. The amount of <span class="nw">grant-04</span> stays empty until you pick one.
+          </figcaption>
+          <table class="dl">
+            <thead><tr>{head!.map((name) => <th>{name}</th>)}</tr></thead>
+            <tbody>
+              {
+                [rows[waits - 1]!, rows[waits]!].map((row) => (
+                  <tr>
+                    {row.map((value, c) => (
+                      <td data-l={head![c]} class:list={[{ w: row === rows[waits] && !value }]}>
+                        {value}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </figure>
+      </div>
+    </section>
+
+    <section class="paper" id="paper">
+      <div>
+        <h2>Your forms are on paper?</h2>
+        <p class="lead">
+          Handwriting and scans need a better reader than a web page has. I set that up for you, one kind of form at a time:
+        </p>
+        <ul class="gets">
+          <li><Tick />a reader that fits your form</li>
+          <li><Tick />a page where your people check what it wasn't sure about</li>
+          <li><Tick />the data where you need it: a spreadsheet, a database, your own system</li>
+        </ul>
+        <p class="price">From $300 for one kind of form.</p>
+        <p class="lead">
+          Send the empty form and a few filled copies with made-up names. You know the price before I start. If your form can't be
+          read well enough, I tell you that first, and the job ends there.
+        </p>
+        <a class="btn" href={contact}>Send me your form</a>
+      </div>
+      <div class="fp" aria-hidden="true">
+        <p><b>Small grant application</b></p>
+        {
+          typed.map(({ name, value }, n) => (
+            <div class="fr">
+              <span>{name}</span>
+              <b>{n === 2 ? <mark>{value}</mark> : value}</b>
+            </div>
+          ))
+        }
+        <div class="pane">
+          <b class="hand">{typed[2]!.name}: <b class="n">120</b> or <b class="n">720</b>?</b>A person checks this one.
+        </div>
+      </div>
+    </section>
+
+    <section class="last">
+      <div class="cant">
+        <h2>What it can't do</h2>
+        <ul>
+          <li>
+            <p>
+              Scans, photos and printed PDFs have no answers stored inside, only a picture. It tells you which files those are.
+            </p>
+            <p class="ex"><b>scan-03.pdf</b>This file is a scan or a photo. It has no form fields.</p>
+          </li>
+          <li>
+            <p>It can't open a file with a password.</p>
+            <p class="ex"><b>locked.pdf</b>This file has a password. Save a copy without it, and add the copy.</p>
+          </li>
+          <li>
+            <p>It finds values that look wrong. A wrong name that looks like a name gets through.</p>
+            <p class="ex ok">
+              <Tick /><b>grant-02.pdf</b>Applicant: Porto Repiar Workshop<i class="hand">a typing slip on the form, it goes through</i>
+            </p>
+          </li>
+        </ul>
+      </div>
+      <div class="dev" id="dev">
+        <h2>For developers</h2>
+        <p>
+          You already use Textract, Azure Document Intelligence, Google Document AI or Tesseract? Put their result beside the
+          scanned page and check the doubtful fields.
+        </p>
+        <a href={`${desk}viewer/`}>Open Review Desk</a>
+        <p>When should a person check? <i>You get one number. Below it, a person checks.</i></p>
+        <a href={`${desk}threshold/`}>When to ask a person</a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span>Made by <a href="https://fardanahmed.github.io/">Fardan Ahmed Khan</a>. I turn paperwork into web apps.</span>
+    <a href={contact}>Write to me</a>
+    <a href={code}>Code on GitHub</a>
+    <span class="mu">Every form and group on this page is made up.</span>
+  </footer>
+</Page>

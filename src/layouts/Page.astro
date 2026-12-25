@@ -1,0 +1,41 @@
+---
+import '@fontsource/carlito/400.css';
+import '@fontsource/carlito/700.css';
+import '@fontsource/courier-prime/400.css';
+import '@fontsource/courier-prime/700.css';
+import '@fontsource/kalam/700.css';
+import carlito from '@fontsource/carlito/files/carlito-latin-400-normal.woff2?url';
+import courier from '@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2?url';
+import '../styles/page.css';
+type Props = { title: string; description: string; /** Not a page for search engines. */ missing?: boolean };
+const { title, description, missing = false } = Astro.props as Props;
+const here = new URL(Astro.url.pathname, Astro.site);
+const base = import.meta.env.BASE_URL;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {missing ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={here} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stack to Sheet" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={here} />
+    <meta property="og:image" content={new URL(`${base}og.png`, Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Six filled forms beside a table. One amount is marked, and a note asks which of two amounts is right." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#d7e8fb" />
+    <link rel="icon" href={`${base}icon.png`} type="image/png" sizes="192x192" />
+    <link rel="icon" href={`${base}icon.svg`} type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href={`${base}icon.png`} />
+    {[courier, carlito].map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+  </head>
+  <body><div class="w"><slot /></div></body>
+</html>
