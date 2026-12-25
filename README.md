@@ -37,6 +37,25 @@ pnpm test:browser   # needs the build, and: pnpm exec playwright install chromiu
 
 `pnpm samples` makes the six sample forms again. The page reads them while it is built, with the same code that reads your files, so the table on it is a real result. `node scripts/pictures.mjs` makes the picture above and the PNG icon from the built page.
 
+## Use it from Claude
+
+`mcp/server.ts` gives the same engine to an AI assistant, as an [MCP](https://modelcontextprotocol.io/) server on your own computer. It needs Node 22.18 or newer. In the folder of this repository, after `pnpm install`:
+
+```
+claude mcp add --scope user stack-to-sheet -- node "$PWD/mcp/server.ts"
+```
+
+That is for Claude Code. Any other assistant that speaks MCP over stdio starts the same command, with the full path. Then say: _Put the forms in /full/path/of/the/folder into one sheet._
+
+|               |                                                                                                    |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `read_forms`  | The table, the questions with both values and the reason, and the files it could not read, and why |
+| `write_sheet` | Writes an .xlsx beside the forms, with your answers. It refuses while a question has no answer     |
+
+- **What the forms say goes to your assistant,** and so to the company that runs it. The page is different: there, nothing leaves your browser. The server itself opens no network connection.
+- The assistant is told to ask you and not to choose. The server can't check that, so read the answers in the call to `write_sheet` before you allow it.
+- It reads up to 200 PDFs of up to 20 MB from the one folder you name: no folders inside it, no links. It never writes over a file.
+
 ## Use the engine alone
 
 ```js
@@ -57,6 +76,7 @@ tableCsv(toTables(forms).tables[0]);
 | `src/lib/labels.ts`         | The words printed beside a field, for forms that give it no real name      |
 | `src/lib/xlsx.ts`, `csv.ts` | The downloads                                                              |
 | `src/components/Tool.tsx`   | The tool on the page                                                       |
+| `mcp/server.ts`             | The two tools for an AI assistant                                          |
 | `src/styles/page.css`       | All colours are named at the top. Amber means a question and nothing else. |
 
 ## What it does not do
