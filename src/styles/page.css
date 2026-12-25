@@ -11,7 +11,7 @@ html {
   --ink: #1b2443;
   --soft: #47516f;
   --rule: #a9bfdc;
-  --red: #c8371b;
+  --red: #c8371b; /* the one loud colour: the main buttons and nothing else */
   --red-d: #a32a13;
   --pen: #5b6c98;
   --hl: #ffb000;
@@ -126,7 +126,7 @@ nav a {
 .hand,
 h2.hand {
   font-family: Kalam, cursive;
-  color: var(--red-d);
+  color: var(--ink);
   font-weight: 700;
 }
 .hand .n {
@@ -202,13 +202,13 @@ h1 {
   cursor: pointer;
   text-align: left;
   text-decoration: underline;
-  text-decoration-color: var(--red);
+  text-decoration-color: var(--ink);
   text-decoration-thickness: 2px;
   text-underline-offset: 0.25em;
 }
 .try:hover,
 .ol:hover {
-  color: var(--red-d);
+  text-decoration-thickness: 3px;
 }
 .free {
   margin-top: 0.6rem;
@@ -648,7 +648,7 @@ figcaption {
   margin-top: 0.15rem;
 }
 .gets .tk path {
-  stroke: var(--red-d);
+  stroke: var(--pen);
 }
 .price {
   font-size: 2.75rem;
@@ -792,11 +792,11 @@ figcaption {
   display: inline-block;
   font-weight: 700;
   background: #fff;
-  border: 1.5px solid var(--red);
+  border: 1.5px solid var(--ink);
   border-radius: 5px 12px 6px 11px/11px 6px 12px 5px;
   padding: 0.5rem 0.9rem;
   text-decoration: none;
-  box-shadow: 0 3px 0 var(--red);
+  box-shadow: 0 3px 0 var(--ink);
   transition:
     transform 0.12s,
     box-shadow 0.12s,
@@ -805,7 +805,7 @@ figcaption {
 .dev a:hover {
   background: #fff3b0;
   transform: translateY(-2px);
-  box-shadow: 0 5px 0 var(--red);
+  box-shadow: 0 5px 0 var(--ink);
 }
 .dev a:active {
   transform: translateY(3px);
