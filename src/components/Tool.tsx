@@ -543,13 +543,15 @@ function Ask({ table, doubt, all, own, answer, skip }: AskProps) {
       <div className="pick">
         {choices.map((choice, i) => (
           <button key={i} data-answer={i} onClick={() => pick(choice)}>
-            {choice.from === 'file'
-              ? 'Saved in the file'
-              : choice.from
-                ? 'Shown on the form'
-                : choices.length > 1
-                  ? ''
-                  : 'Keep it as it is'}
+            <span>
+              {choice.from === 'file'
+                ? 'Saved in the file'
+                : choice.from
+                  ? 'Shown on the form'
+                  : choices.length > 1
+                    ? ''
+                    : 'Keep it as it is'}
+            </span>
             <b>{choice.says}</b>
           </button>
         ))}
@@ -617,7 +619,7 @@ function HowMany({ one, settle }: { one: Joined; settle: (one: Joined, as: Joine
       <div className="pick">
         {sides.map((side) => (
           <button key={side} onClick={() => settle(one, side)}>
-            {answers[side].label}
+            <span>{answers[side].label}</span>
             <b>{answers[side].says}</b>
           </button>
         ))}

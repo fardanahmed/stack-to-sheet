@@ -23,7 +23,7 @@ Dates become 2026-04-03 and amounts 1050.00, everything else stays as it is. A c
 
 ## How fast
 
-In Chromium on one Windows PC, 100 forms of 6 fields take 0.6 seconds, and 100 forms W-9 (6 pages, 23 fields) take 2 seconds. The page itself loads no PDF code: that comes with the first file.
+In Chromium on one Windows PC, 100 forms of 6 fields take less than a second, and 100 forms W-9 (6 pages, 23 fields) take 2 to 3 seconds. The page itself loads no PDF code: that comes with the first file.
 
 ## Run it
 
