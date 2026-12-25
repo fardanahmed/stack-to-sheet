@@ -34,13 +34,17 @@ test.afterEach(({ page }) => expect((page as Page & { problems: string[] }).prob
 test('the six samples: one question, one press, and the download has the answer', async ({ page }) => {
   await expect(status(page)).toHaveText(['6 sample forms', '5 rows ready', '1 question']);
   await expect(question(page)).toHaveText('Which amount goes in the sheet for Lahore Chess Circle?');
-  await expect(page.locator('#cell')).toHaveText('1,500.00');
+  await expect(page.locator('#cell')).toHaveText('? waits for your answer');
+  await expect(page.locator('.why')).toHaveText(
+    'When you open grant-04.pdf you see 1,050.00. The file also holds 1,500.00, which nobody sees.',
+  );
   await expect(button(page, 'Download Excel')).toHaveCount(0);
   const before = await page.locator('.t').boundingBox();
   await button(page, /Shown on the form/).click();
   await expect(status(page)).toHaveText(['6 sample forms', '6 rows ready', 'no question left']);
   await expect(button(page, 'Download Excel')).toBeFocused();
   expect(await page.locator('.t').boundingBox()).toEqual(before);
+  await expect(page.locator('.t tr', { hasText: 'Lahore Chess Circle' })).toContainText('1050.00');
   const csv = await download(page, 'Download CSV');
   expect(csv.name).toBe('grants.csv');
   expect(lines(csv.text)).toEqual([
@@ -61,7 +65,7 @@ test('the six samples: one question, one press, and the download has the answer'
   await button(page, 'Watch the six sample forms go in').click();
   await expect(page.locator('.play')).toHaveCount(1);
   await expect(status(page)).toHaveText(['6 sample forms', '5 rows ready', '1 question']);
-  await button(page, /Saved in the file/).click();
+  await button(page, /Hidden in the file/).click();
   expect(lines((await download(page, 'Download CSV')).text)[4]).toContain(',1500.00');
 });
 
@@ -83,7 +87,7 @@ test('a stack of my own: what is read, what is asked, what is said, and nothing 
   expect(await rows(page)).toEqual([
     ['ana.pdf', 'Ana', '2026-04-03', '1234'],
     ['ben.pdf', 'Ben', '2026-03-24', '422.96'],
-    ['cy.pdf', 'Cy', '2026-03-25', '1.500,00'],
+    ['cy.pdf', 'Cy', '2026-03-25', '? waits for your answer'],
     ['dora.pdf', 'Dora', '', '7'],
   ]);
   await expect(page.locator('.found li')).toHaveText([
@@ -318,7 +322,7 @@ test('a long stack: it says how far it is, stops, goes on, and shows the row of 
   await add(page, files);
   await expect(status(page)).toHaveText(['120 forms', '119 rows ready', '1 question']);
   await expect(page.locator('.parts')).toContainText('Rows 101 to 120 of 120');
-  await expect(page.locator('#cell')).toHaveText('Bea');
+  await expect(page.locator('#cell')).toHaveText('? waits for your answer');
   await expect(page.locator('#cell')).toBeInViewport();
   // Somebody who wants to look at other rows first can do it, and the question stays.
   await button(page, 'Back').click();

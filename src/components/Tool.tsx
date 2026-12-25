@@ -456,7 +456,14 @@ function Sheet({ table, from, at, own, joined }: SheetProps) {
                       ref={asked ? cell : undefined}
                       className={`c${c + 1}${numbers[c] ? ' n' : ''}${is === 'open' ? ' q' : ''}${asked ? ' now' : ''}${c + 1 === who ? ' who' : ''}`}
                     >
-                      {is === 'open' ? <span id={asked ? 'cell' : undefined}>{value}</span> : value}
+                      {is === 'open' ? (
+                        // Empty like in the download. A value here would look decided.
+                        <span id={asked ? 'cell' : undefined}>
+                          ?<i className="vh"> waits for your answer</i>
+                        </span>
+                      ) : (
+                        value
+                      )}
                     </td>
                   );
                 })}
@@ -613,8 +620,8 @@ function Ask({ table, doubt, all, own, answer, skip }: AskProps) {
         {own && <b>{doubt.column}: </b>}
         {pair ? (
           <>
-            When you open <span className="nw">{form.file}</span> you see {pages.join(' and ')}. Saved in the file is{' '}
-            {file}.
+            When you open <span className="nw">{form.file}</span> you see {pages.join(' and ')}. The file also holds{' '}
+            {file}, which nobody sees.
           </>
         ) : (
           <>
@@ -633,7 +640,7 @@ function Ask({ table, doubt, all, own, answer, skip }: AskProps) {
           <button key={i} data-answer={i} onClick={() => pick(choice)}>
             <span>
               {choice.from === 'file'
-                ? 'Saved in the file'
+                ? 'Hidden in the file'
                 : choice.from
                   ? 'Shown on the form'
                   : choices.length > 1
