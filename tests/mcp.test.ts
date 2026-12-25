@@ -151,14 +151,15 @@ test('places it does not read, and names it does not write', async () => {
   await refuses('read_forms', { folder: many }, /201 PDFs/);
 });
 
-test('a link to a file outside the folder is not read', async (t) => {
+test('links, and folders inside the folder, are not read', async () => {
   const outside = await folder({ 'b.pdf': await makeForm({ Name: 'Bob' }) });
   const path = await folder({ 'a.pdf': await makeForm({ Name: 'Ann' }) });
-  try {
-    await symlink(join(outside, 'b.pdf'), join(path, 'b.pdf'));
-  } catch {
-    return t.skip('This computer does not let us make a link');
-  }
+  await mkdir(join(path, 'more'));
+  await copyFile(join(outside, 'b.pdf'), join(path, 'more', 'c.pdf'));
+  // Windows makes a link to a file only for administrators, and a link to a folder for everybody.
+  await symlink(join(outside, 'b.pdf'), join(path, 'b.pdf')).catch(() =>
+    symlink(outside, join(path, 'b.pdf'), 'junction'),
+  );
   const { out } = await call('read_forms', { folder: path });
   assert.deepEqual(
     [out.tables, out.notRead],
