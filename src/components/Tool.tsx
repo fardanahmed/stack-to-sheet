@@ -64,6 +64,7 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
   const from = part * ROWS;
   const ready = tables.reduce((sum, table) => sum + table.rows.length - waits(table, stack.joined).size, 0);
   const left = open.length + stack.joined.length;
+  const blank = new Set(tables.flatMap(({ rows }) => rows.flatMap(({ blank, form }) => (blank ? form : []))));
 
   // Asked at the moment somebody goes: a download changes `saved`, and draws nothing.
   const unsaved = () => stack.own && steps.length > 0 && steps !== saved.current;
@@ -87,6 +88,24 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
   function undo() {
     for (const { field, before } of steps.at(-1)!) field.answer = before;
     setSteps(steps.slice(0, -1));
+    move();
+  }
+
+  function remove(file: File) {
+    const files = stack.files.filter((one) => one !== file);
+    const gone = new Set(stack.forms.flatMap(({ from, fields }) => (from === file ? fields : [])));
+    const kept = steps.map((step) => step.filter(({ field }) => !gone.has(field))).filter(({ length }) => length);
+    if (!unsaved()) saved.current = kept;
+    setSteps(kept);
+    setStack({
+      ...stack,
+      files,
+      forms: stack.forms.filter(({ from }) => from !== file),
+      problems: stack.problems.filter((one) => one.file !== file.name || files.some(({ name }) => name === file.name)),
+      joined: stack.joined.filter(({ from }) => from !== file),
+      note: `${file.name} is removed.`,
+    });
+    setSkipped(0);
     move();
   }
 
@@ -216,7 +235,10 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
       </button>
       {stack.own && open.length > 0 && (
         <p className="free">
-          {count(open.length, 'cell stays', 'cells stay')} empty in the download. Its last column says why.
+          {count(open.length, 'cell')}
+          {tables.length > 1 &&
+            ` of ${tables.flatMap(({ doubts }, i) => (doubts.length ? `table ${i + 1}` : [])).join(' and ')}`}{' '}
+          {open.length === 1 ? 'stays' : 'stay'} empty in the download. Its last column says why.
         </p>
       )}
       {stack.own && steps.length > 0 && (
@@ -248,7 +270,7 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
 
   return (
     <section
-      className={`first${stack.own ? ' own' : ''}${playing ? ' play' : ''}${over ? ' over' : ''}`}
+      className={`first${stack.own ? ' own' : ''}${playing ? ' play' : ''}${run === 1 ? ' begin' : ''}${over ? ' over' : ''}`}
       id="tool"
       // The question comes last. After it the opening is over, also when somebody turns the phone.
       onAnimationEnd={({ animationName }) => animationName === 'pop' && setPlaying(false)}
@@ -334,7 +356,8 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
             </p>
             {stack.own && (
               <div className="found" ref={found} tabIndex={-1}>
-                <Found stack={stack} table={table} />
+                <Found stack={stack} table={table} blank={blank} />
+                {stack.files.length > 1 && <Remove files={stack.files} remove={remove} />}
               </div>
             )}
           </div>
@@ -370,7 +393,7 @@ function Pile({ forms }: { forms: Form[] }) {
 const waits = ({ rows, doubts }: Table, joined: Joined[]) =>
   new Set([
     ...doubts.map(({ row }) => row),
-    ...rows.flatMap(({ form }, r) => (joined.some((one) => one.from === form.from) ? r : [])),
+    ...rows.flatMap(({ form, blank }, r) => (blank || joined.some((one) => one.from === form.from) ? r : [])),
   ]);
 
 /** The column that says whose row it is: the first one with words in it. */
@@ -387,10 +410,20 @@ function Sheet({ table, from, at, own, joined }: SheetProps) {
   const numbers = table.columns.map((_, c) => table.rows.some(({ cells }) => cells[c]!.is === 'number'));
   // The cell that is asked about comes into view, and only the table moves for it.
   useEffect(() => {
-    if (!box.current || !cell.current) return;
-    const [outer, inner] = [box.current.getBoundingClientRect(), cell.current.getBoundingClientRect()];
-    box.current.scrollTop += inner.top - outer.top - outer.height / 2;
-    box.current.scrollLeft += inner.left - outer.left - outer.width / 2;
+    const frame = box.current;
+    if (!frame || !cell.current) return;
+    frame.style.removeProperty('--room');
+    const [outer, inner] = [frame.getBoundingClientRect(), cell.current.getBoundingClientRect()];
+    frame.scrollTop += inner.top - outer.top - outer.height / 2;
+    frame.scrollLeft += inner.left - outer.left - outer.width / 2;
+    // The name stays, and the others slide under it. It gets wider, so that no other column is cut in two.
+    const heads = [...frame.querySelectorAll('th')];
+    const edge = heads.find(({ classList }) => classList.contains('who'))!.getBoundingClientRect().right;
+    const ends = heads.map((head) => head.getBoundingClientRect());
+    const cut = ends.find(({ left, right }) => left < edge - 1 && right > edge + 1);
+    if (!cut || cut.right > cell.current.getBoundingClientRect().left + 1) return;
+    frame.style.setProperty('--room', `${cut.right - edge}px`);
+    frame.scrollLeft += cut.right - edge;
   }, [at]);
   const place = own ? { tabIndex: 0, role: 'region', 'aria-label': 'The table' } : {};
   return (
@@ -451,9 +484,15 @@ function Names({ all }: { all: string[] }) {
 }
 
 /** What somebody has to know about the stack, and nobody has to answer. */
-function Found({ stack: { problems, forms, note }, table }: { stack: Stack; table?: Table }) {
-  const nowhere = table?.gaps.filter(({ at }) => at.length === table.rows.length && at.length > 1) ?? [];
-  const some = table?.gaps.filter((gap) => !nowhere.includes(gap)) ?? [];
+type FoundProps = { stack: Stack; table?: Table; blank: Set<Form> };
+
+function Found({ stack: { problems, forms, note }, table, blank }: FoundProps) {
+  const filled = table?.rows.filter(({ blank }) => !blank).length;
+  const empty = (table?.gaps ?? [])
+    .map(({ column, at }) => ({ column, at: at.filter(({ form }) => !blank.has(form)) }))
+    .filter(({ at }) => at.length);
+  const nowhere = empty.filter(({ at }) => at.length === filled && at.length > 1);
+  const some = empty.filter((gap) => !nowhere.includes(gap));
   const gaps = some.map(({ column, at }) => (
     <li key={column}>
       <b>Empty:</b> {column} in <Names all={at.map(({ form }) => form.file)} />
@@ -462,6 +501,11 @@ function Found({ stack: { problems, forms, note }, table }: { stack: Stack; tabl
   return (
     <ul>
       {note && <li>{note}</li>}
+      {blank.size > 0 && (
+        <li>
+          <b>Nothing filled in</b> on <Names all={[...blank].map(({ file }) => file)} />
+        </li>
+      )}
       {[...Map.groupBy(problems, ({ says }) => says)].map(([says, all]) => (
         <li key={says} className="ex">
           <b>
@@ -490,6 +534,32 @@ function Found({ stack: { problems, forms, note }, table }: { stack: Stack; tabl
         </li>
       )}
     </ul>
+  );
+}
+
+/** Takes one file out again: a wrong one, an empty one, or one that can't be read. */
+function Remove({ files, remove }: { files: File[]; remove: (file: File) => void }) {
+  const [at, setAt] = useState('');
+  return (
+    <form
+      className="remove"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setAt('');
+        remove(files[Number(at)]!);
+      }}
+    >
+      <label htmlFor="remove">Take one file out:</label>
+      <select id="remove" required value={at} onChange={({ target }) => setAt(target.value)}>
+        <option value="">Choose a file</option>
+        {files.map(({ name }, i) => (
+          <option key={i} value={i}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <button className="ol">Remove</button>
+    </form>
   );
 }
 

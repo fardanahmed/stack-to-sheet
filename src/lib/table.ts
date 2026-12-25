@@ -28,7 +28,8 @@ export type Gap = { column: string; at: { form: Form; field: FormField }[] };
 export type Table = {
   columns: string[];
   names: string[];
-  rows: { file: string; form: Form; cells: Cell[] }[];
+  /** `blank`: nobody has filled in anything on this form. */
+  rows: { file: string; form: Form; blank: boolean; cells: Cell[] }[];
   doubts: Doubt[];
   gaps: Gap[];
 };
@@ -45,12 +46,19 @@ export function toTables(forms: Form[]): { tables: Table[]; note: string | null 
 function toTable(forms: Form[]): Table {
   const first = forms[0]!.fields;
   const names = first.map(({ name }) => name);
-  const wanted = first.map(({ name, title, label }) =>
-    title.length <= LONGEST && speaks(title) ? title : speaks(name) ? name : (label ?? name),
+  const wanted = first.map(({ name, title, label }, c) =>
+    title.length <= LONGEST && speaks(title) ? title : speaks(name) ? name : (label ?? `Unnamed box ${c + 1}`),
   );
-  // Two columns that would have the same name both keep the one from the form.
-  const columns = wanted.map((name, c) => (wanted.indexOf(name) === wanted.lastIndexOf(name) ? name : names[c]!));
-  const rows = forms.map((form) => ({ file: form.file, form, cells: [] as Cell[] }));
+  // Two columns that would have the same name both keep the one from the form, or get their place on it.
+  const columns = wanted.map((name, c) =>
+    wanted.indexOf(name) === wanted.lastIndexOf(name) ? name : speaks(names[c]!) ? names[c]! : `${name} (box ${c + 1})`,
+  );
+  const rows = forms.map((form) => ({
+    file: form.file,
+    form,
+    blank: form.fields.every(({ hidden, tick, value }) => hidden || !value || (tick && value === 'No')),
+    cells: [] as Cell[],
+  }));
   const doubts: Doubt[] = [];
   const gaps: Gap[] = [];
   first.forEach(({ name }, c) => {

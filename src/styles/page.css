@@ -900,8 +900,9 @@ footer .mu {
 .own .t .who {
   position: sticky;
   left: 0;
-  max-width: 9rem;
-  padding-right: 0.75rem;
+  max-width: calc(14rem + var(--room, 0px));
+  padding-right: calc(0.75rem + var(--room, 0px));
+  white-space: normal;
   background: #fff;
   box-shadow: 1px 0 0 #b4c6de;
 }
@@ -1049,6 +1050,26 @@ footer .mu {
 .found details ul {
   margin-top: 0.5rem;
 }
+.remove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+}
+.remove select {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--ink);
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.remove .ol {
+  margin-top: 0;
+}
 .found summary {
   cursor: pointer;
   font-weight: 700;
@@ -1129,6 +1150,19 @@ footer .mu {
   }
 }
 @media (max-width: 68rem) {
+  .own .t .who {
+    max-width: calc(9rem + var(--room, 0px));
+  }
+  /* The first thing on a small screen is a table with something in it. The rows come one by one when somebody asks. */
+  .begin.play .t tbody td,
+  .begin.play .t tbody .tk path,
+  .begin.play .sum {
+    animation: none;
+  }
+  .begin.play .t td.q span,
+  .begin.play .nq {
+    animation-delay: 0.6s;
+  }
   .pick button span {
     padding-inline: 0;
   }

@@ -241,6 +241,60 @@ test('two kinds of forms: two tables on the page, two sheets in one Excel file',
   expect(text).toContain('<sheet name="Table 2"');
 });
 
+test('a form with nothing on it, two tables, and one file that has to go again', async ({ page }) => {
+  const two = [await order('Ana', '03/04/2026', '1'), await order('Ben', '24/03/2026', '2', { name: 'Bea' })];
+  await add(page, [
+    ...two.map((bytes, i) => pdf(`${i}.pdf`, bytes)),
+    pdf('mill.pdf', await makeForm({ street: 'Mill Lane' })),
+    pdf('blank.pdf', await makeForm({ street: '' })),
+  ]);
+  await expect(status(page)).toHaveText(['4 forms', '2 rows ready', '1 question']);
+  await button(page, 'Table 2, 2 forms').click();
+  await expect(page.locator('.t tbody .tk')).toHaveCount(1);
+  // Its empty cells are said once, and not column by column.
+  await expect(page.locator('.found li')).toHaveText(['Nothing filled in on blank.pdf']);
+  await expect(
+    page.getByText('1 cell of table 1 stays empty in the download. Its last column says why.'),
+  ).toBeVisible();
+
+  const remove = async (name: string) => {
+    await page.getByLabel('Take one file out').selectOption(name);
+    await button(page, 'Remove').click();
+  };
+  await remove('blank.pdf');
+  await expect(status(page)).toHaveText(['3 forms', '2 rows ready', '1 question']);
+  await expect(page.locator('.found li')).toHaveText(['blank.pdf is removed.']);
+  // What was answered on a form goes with it, and what was answered on the others stays.
+  await page.locator('.pick button').last().click();
+  await expect(status(page).last()).toHaveText('no question left');
+  await remove('mill.pdf');
+  await expect(button(page, 'Undo the last answer')).toBeVisible();
+  await remove('1.pdf');
+  await expect(button(page, 'Undo the last answer')).toHaveCount(0);
+  // Only that file said that the day comes first. Without it nobody knows, so the page asks.
+  await expect(question(page)).toHaveText('Which “date” goes in the sheet for Ana?');
+  // It can come back: the date is clear again, and the other question is asked again.
+  await add(page, [pdf('1.pdf', two[1]!)]);
+  await expect(status(page)).toHaveText(['2 forms', '1 row ready', '1 question']);
+  expect((await rows(page))[0]).toEqual(['0.pdf', 'Ana', '2026-04-03', '1']);
+});
+
+test('the opening: rows at once on a phone, one by one when somebody asks, and over when it has run', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const moving = () =>
+    page.locator('.t tbody td').evaluateAll((all) => all.flatMap((cell) => cell.getAnimations()).length);
+  await page.goto('./', { waitUntil: 'commit' });
+  await expect(page.locator('.play .t tbody tr')).toHaveCount(6);
+  expect(await moving()).toBe(0);
+  await expect(page.locator('.play')).toHaveCount(0);
+  await page.waitForFunction(() => window.started);
+  await button(page, 'Watch the six sample forms go in').click();
+  await expect.poll(moving).toBeGreaterThan(0);
+  await expect(page.locator('.play')).toHaveCount(0);
+});
+
 test('a long stack: it says how far it is, stops, goes on, and shows the row of a question', async ({ page }) => {
   const plain = Buffer.from(await order('Ana', '24/03/2026', '1'));
   const files = Array.from({ length: 120 }, (_, i) => pdf(`${String(i + 1).padStart(3, '0')}.pdf`, plain));

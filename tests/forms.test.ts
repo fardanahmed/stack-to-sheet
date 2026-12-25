@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { degrees, PDFDict, PDFDocument, PDFName, PDFRadioGroup, StandardFonts, type PDFFont } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { csv } from '../src/lib/csv.ts';
 import { readForms } from '../src/lib/forms.ts';
 import { tableCsv, toRows, toTables } from '../src/lib/table.ts';
 import { xlsx } from '../src/lib/xlsx.ts';
@@ -782,7 +783,7 @@ test('a tick box takes the words to its right, if they are clearly the nearest',
       c2: [100, 164, 10],
     },
   );
-  assert.deepEqual(table.columns, ['Choir', 'Theatre', 'Garden', 'Kitchen', 'c1', 'c2']);
+  assert.deepEqual(table.columns, ['Choir', 'Theatre', 'Garden', 'Kitchen', 'Unnamed box 5', 'Unnamed box 6']);
   const between = await printed(
     [
       ['Left', 50, 100],
@@ -790,10 +791,10 @@ test('a tick box takes the words to its right, if they are clearly the nearest',
     ],
     { Box1: [74, 104, 10] },
   );
-  assert.deepEqual(between.columns, ['Box1']);
+  assert.deepEqual(between.columns, ['Unnamed box 1']);
 });
 
-test('when the words are not clearly for this field, it keeps its own name', async () => {
+test('when the words are not clearly for this field, it is called by its place on the form', async () => {
   // One label over two fields, two boxes with the same words, a whole paragraph, words behind another field.
   const table = await printed(
     [
@@ -813,7 +814,15 @@ test('when the words are not clearly for this field, it keeps its own name', asy
       f5: [130, 304, 40],
     },
   );
-  assert.deepEqual(table.columns, ['f1', 'f2', 'c1', 'c2', 'f3', 'Rate', 'f5']);
+  assert.deepEqual(table.columns, [
+    'Unnamed box 1',
+    'Unnamed box 2',
+    'Other (box 3)',
+    'Other (box 4)',
+    'Unnamed box 5',
+    'Rate',
+    'Unnamed box 7',
+  ]);
   // Rows that stand close together are not one label of several lines.
   const rows = await printed(
     [
@@ -859,7 +868,7 @@ test('mistakes that real forms led to', async () => {
     ],
     { f1: [50, 120] },
   );
-  assert.deepEqual(below.columns, ['f1']);
+  assert.deepEqual(below.columns, ['Unnamed box 1']);
   // Below is the name of the next field: then the words above are the name.
   const next = await printed(
     [
@@ -878,7 +887,7 @@ test('mistakes that real forms led to', async () => {
     ],
     { f1: [240, 104], f2: [50, 170] },
   );
-  assert.deepEqual(rest.columns, ['f1', 'Mailing address']);
+  assert.deepEqual(rest.columns, ['Unnamed box 1', 'Mailing address']);
   // Words of another column, close by.
   const near = await printed(
     [
@@ -903,10 +912,10 @@ test('names on a turned page, long instructions, and the words beside a choice',
   assert.deepEqual(turned.columns, ['Town', 'Choir']);
   // Words that run up the margin start above the field and are no name for it.
   const margin = await printed([['Office use only', 50, 100, true]], { f1: [50, 120] });
-  assert.deepEqual(margin.columns, ['f1']);
+  assert.deepEqual(margin.columns, ['Unnamed box 1']);
   // Words further away than a quarter of the page.
   const far = await printed([['Remarks', 50, 100]], { f1: [300, 104] });
-  assert.deepEqual(far.columns, ['f1']);
+  assert.deepEqual(far.columns, ['Unnamed box 1']);
   // The box between a number and its words, words about as near on both sides, and a single letter.
   const ticks = await printed(
     [
@@ -918,7 +927,7 @@ test('names on a turned page, long instructions, and the words beside a choice',
     ],
     { c1: [62, 101, 8], c2: [86, 131, 8], c3: [50, 161, 8] },
   );
-  assert.deepEqual(ticks.columns, ['Income tax', 'c2', 'c3']);
+  assert.deepEqual(ticks.columns, ['Income tax', 'Unnamed box 2', 'Unnamed box 3']);
   // Four lines above a field are instructions, however short the first sentence is.
   const lines = [
     'Please read this. It explains what',
@@ -930,7 +939,7 @@ test('names on a turned page, long instructions, and the words beside a choice',
     lines.map((line, n): Print => [line, 50, 100 + n * 11]),
     { f1: [50, 154] },
   );
-  assert.deepEqual(long.columns, ['f1']);
+  assert.deepEqual(long.columns, ['Unnamed box 1']);
   // The second line starts under the words and not under the number.
   const two = await printed(
     [
@@ -952,7 +961,7 @@ test('names on a turned page, long instructions, and the words beside a choice',
   group.select('Large');
   group.acroField.dict.set(PDFName.of('Ff'), pdf.context.obj(0));
   const { forms } = await read({ 'a.pdf': new Uint8Array(await pdf.save()) });
-  assert.deepEqual([only(forms).columns, column(forms)], [['Check Box1'], ['Large']]);
+  assert.deepEqual([only(forms).columns, column(forms)], [['Unnamed box 1'], ['Large']]);
 });
 
 test('two kinds of forms get two tables, and it says so', async () => {
@@ -1066,9 +1075,13 @@ test('the public form W-9', async () => {
   assert.equal(table.gaps.length, 15);
   assert.deepEqual(table.doubts, []);
   assert.ok(table.names[0]!.endsWith('f1_01[0]') && table.names.at(-1)!.endsWith('f1_15[0]'));
-  // Compared with the printed form by eye: these 13 are right. The other ten are not clear and keep the form's own names.
+  // Compared with the printed form by eye: these 17 are right. The other six are not clear and get a number.
   const named = table.columns.map((name, i) => [table.names[i]!.split('.').at(-1), name] as const);
-  assert.deepEqual(Object.fromEntries(named.filter(([own, name]) => !name.endsWith(own!))), {
+  assert.deepEqual(
+    table.columns.filter((name) => name.startsWith('Unnamed')),
+    [14, 19, 20, 21, 22, 23].map((n) => `Unnamed box ${n}`),
+  );
+  assert.deepEqual(Object.fromEntries(named.filter(([, name]) => !name.startsWith('Unnamed'))), {
     'f1_01[0]': 'Name of entity/individual',
     'f1_02[0]': 'Business name/disregarded entity name, if different from above',
     'c1_1[0]': 'Individual/sole proprietor',
@@ -1076,6 +1089,10 @@ test('the public form W-9', async () => {
     'c1_1[2]': 'S corporation',
     'c1_1[3]': 'Partnership',
     'c1_1[4]': 'Trust/estate',
+    'c1_1[5]': 'LLC. Enter the tax classification (box 8)',
+    'f1_03[0]': 'LLC. Enter the tax classification (box 9)',
+    'c1_1[6]': 'Other (box 11)',
+    'f1_04[0]': 'Other (box 12)',
     'f1_05[0]': 'Exempt payee code',
     'f1_06[0]': 'Exemption from Foreign Account Tax Compliance Act',
     'f1_07[0]': 'Address',
@@ -1083,6 +1100,18 @@ test('the public form W-9', async () => {
     'f1_09[0]': 'Requester’s name and address',
     'f1_10[0]': 'List account number(s) here',
   });
+});
+
+test('a form that nobody has filled in is blank, also when its boxes could be ticked', async () => {
+  const forms = {
+    'a.pdf': await makeForm({ name: 'Ana', member: true }),
+    'b.pdf': await makeForm({ name: '', member: false }),
+    'c.pdf': await makeForm({ name: '', member: true }),
+  };
+  assert.deepEqual(
+    only((await read(forms)).forms).rows.map(({ blank }) => blank),
+    [false, true, false],
+  );
 });
 
 // What comes out.
@@ -1105,8 +1134,19 @@ test('CSV: no formulas, and a cell that waits is empty and says why', async () =
   const [, row] = tableCsv(only(forms)).split('\r\n');
   assert.equal(
     row,
-    `1.pdf,"'=HYPERLINK(""http://x.example"")",'@SUM(1),'+92 300 1234567,00417,4111111111111111,'-$1050.50,2026-03-24,x`,
+    `1.pdf,"'=HYPERLINK(""http://x.example"")",'@SUM(1),+92 300 1234567,00417,4111111111111111,'-$1050.50,2026-03-24,x`,
   );
+  // Excel shows +92-300-1234567 as -1234775, so that one is made safe, like everything that can be worked out.
+  for (const [value, out] of [
+    ['+92 (300) 1234567', '+92 (300) 1234567'],
+    ['+92-300-1234567', "'+92-300-1234567"],
+    ['+1 1/2', "'+1 1/2"],
+    ['+1 2+3', "'+1 2+3"],
+    ['-2 A1', "'-2 A1"],
+    ['=1 2', "'=1 2"],
+    ['@1 2', "'@1 2"],
+  ])
+    assert.equal(csv([[value!]]), `\uFEFF${out}\r\n`);
   const open = tableCsv(only(await stack({ date: ['03/04/2026'] })));
   assert.equal(open, '\uFEFFFile,date,To check\r\n1.pdf,,date: 03/04/2026 can be 3 April 2026 or 4 March 2026.\r\n');
 });

@@ -65,7 +65,7 @@ tableCsv(toTables(forms).tables[0]);
 - It can't know that a name is misspelt.
 - The page is compared for text fields, not for lists. A value that the file never draws is an empty place in the picture too.
 - A date needs an English month name or numbers. Two digits for a year are read as Excel does: 29 is 2029, 30 is 1930.
-- A column is called what the form calls the field, or what is printed beside it. If neither is clear, the form's own name stays, such as `f1_03[0]`.
+- A column is called what the form calls the field, or what is printed beside it. If neither is clear, it is called "Unnamed box 6": the sixth box on the form.
 - Excel drops the zeros of 00417 when it opens a CSV. The .xlsx keeps them.
 - No storage: close the tab, and answers that were not downloaded are gone. The page warns before that.
 

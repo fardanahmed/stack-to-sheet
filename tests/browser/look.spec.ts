@@ -71,6 +71,7 @@ test('on a phone the name stays in view while the table moves under it', async (
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 'my own forms');
   const box = page.locator('.own .box');
+  const start = await box.evaluate((e) => e.scrollLeft);
   await box.evaluate((e) => e.scrollTo({ left: e.scrollWidth, behavior: 'instant' }));
   const [table, name, last] = await Promise.all(
     ['.own .box', '.t tbody tr:first-child .who', '.t tbody tr:first-child td:last-child'].map((place) =>
@@ -81,6 +82,24 @@ test('on a phone the name stays in view while the table moves under it', async (
   expect(Math.abs(name!.x - table!.x)).toBeLessThan(2);
   expect(last!.x).toBeGreaterThanOrEqual(name!.x + name!.width - 1);
   await expect(page.locator('.t .c0').first()).toBeHidden();
+
+  await box.evaluate((e, left) => e.scrollTo({ left, behavior: 'instant' }), start);
+  // For every question the asked cell is in sight, and no heading is cut in two at the name.
+  for (let turn = 0; turn < 2; turn++) {
+    const places = await box.evaluate((e) => {
+      const at = (one: Element) => one.getBoundingClientRect();
+      return {
+        edge: at(e.querySelector('th.who')!).right,
+        end: at(e).right,
+        heads: [...e.querySelectorAll('th:not(.who)')].map((head) => [at(head).left, at(head).right] as const),
+        cell: at(e.querySelector('td.now')!),
+      };
+    });
+    expect(places.heads.filter(([left, right]) => left < places.edge - 2 && right > places.edge + 2)).toEqual([]);
+    expect(places.cell.left).toBeGreaterThanOrEqual(places.edge - 2);
+    expect(places.cell.right).toBeLessThanOrEqual(places.end + 2);
+    await page.getByRole('button', { name: 'Later' }).click();
+  }
 });
 
 test('somebody who wants no motion has the whole table at once', async ({ page }) => {
