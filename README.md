@@ -39,13 +39,18 @@ pnpm test:browser   # needs the build, and: pnpm exec playwright install chromiu
 
 ## Use it from Claude
 
-`mcp/server.ts` gives the same engine to an AI assistant, as an [MCP](https://modelcontextprotocol.io/) server on your own computer. It needs Node 22.18 or newer. In the folder of this repository, after `pnpm install`:
+`mcp/server.ts` gives the same engine to an AI assistant, as an [MCP](https://modelcontextprotocol.io/) server on your own computer. It needs Node 22.18 or newer, and [pnpm](https://pnpm.io/installation).
 
 ```
+git clone https://github.com/fardanahmed/stack-to-sheet
+cd stack-to-sheet
+pnpm install
 claude mcp add --scope user stack-to-sheet -- node "$PWD/mcp/server.ts"
 ```
 
-That is for Claude Code. Any other assistant that speaks MCP over stdio starts the same command, with the full path. Then say: _Put the forms in /full/path/of/the/folder into one sheet._
+The last line is for Claude Code, in PowerShell, bash or zsh. It adds the tools for all your projects, and they run from this folder, so keep it. `claude mcp remove --scope user stack-to-sheet` takes them out again. Any other assistant that speaks MCP over stdio starts `node` with the full path of `mcp/server.ts`.
+
+Then say: _Put the forms in C:/Users/me/Documents/forms into one sheet._ The new file goes into the same folder, and you can say what it should be called.
 
 |               |                                                                                                    |
 | ------------- | -------------------------------------------------------------------------------------------------- |
