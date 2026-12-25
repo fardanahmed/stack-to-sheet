@@ -1,14 +1,26 @@
 import type { PDFPageProxy, PDFWorker } from 'pdfjs-dist';
+import { CannotRead } from './shape.ts';
 
 let worker: PDFWorker | undefined;
 
 /** The library is loaded only when somebody opens a PDF. */
-export async function openPdf(bytes: ArrayBuffer) {
+async function load(files: string) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const files = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/pdfjs/`;
   pdfjs.GlobalWorkerOptions.workerSrc = `${files}pdf.worker.min.mjs`;
   // One worker for all files: to start one takes longer than to read a form.
   worker ??= new pdfjs.PDFWorker();
+  await worker.promise;
+  return pdfjs;
+}
+
+export async function openPdf(bytes: ArrayBuffer) {
+  const files = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/pdfjs/`;
+  const pdfjs = await load(files).catch(() => {
+    // PDF.js remembers that its worker didn't come, so a second try needs a new page.
+    throw new CannotRead(
+      'The part of this page that reads PDFs did not load. Reload the page and add the files again.',
+    );
+  });
   // The decoders for fax and JPEG 2000 scans as plain scripts: our pages do not allow WebAssembly.
   return pdfjs.getDocument({ data: bytes, worker, useWasm: false, wasmUrl: files, cMapUrl: `${files}cmaps/` });
 }

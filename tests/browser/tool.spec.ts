@@ -178,6 +178,18 @@ test('typed, left for later, and the same answer for all', async ({ page }) => {
   await expect(status(page).last()).toHaveText('4 questions');
 });
 
+for (const part of ['**/pdf.worker.min.mjs', '**/_astro/pdf.*.js'])
+  test(`without ${part} the page says that it is not the file`, async ({ page }) => {
+    let asked = 0;
+    await page.route(part, (route) => (asked++, route.abort()));
+    await add(page, [pdf('ana.pdf', await makeForm({ name: 'Ana' }))]);
+    await expect(page.getByText('did not load. Reload the page and add the files again.')).toBeVisible();
+    expect(asked).toBeGreaterThan(0);
+    // The browser reports the download that this test stops, and nothing else may be reported.
+    const { problems } = page as Page & { problems: string[] };
+    expect(problems.splice(0).filter((says) => !/Failed to load|worker/i.test(says))).toEqual([]);
+  });
+
 test('one file with several pages: six forms or one, and one press changes it', async ({ page }) => {
   const all = await PDFDocument.create();
   for (const [i, name] of ['Ana', 'Ben', 'Cy'].entries()) {

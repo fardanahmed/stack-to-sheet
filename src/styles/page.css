@@ -901,13 +901,14 @@ footer .mu {
   position: sticky;
   left: 0;
   max-width: 9rem;
+  padding-right: 0.75rem;
   background: #fff;
-  box-shadow: 1px 0 0 #d5e0ef;
+  box-shadow: 1px 0 0 #b4c6de;
 }
 .own .t th.who {
   z-index: 2;
   box-shadow:
-    1px 0 0 #d5e0ef,
+    1px 0 0 #b4c6de,
     inset 0 -1.5px var(--ink);
 }
 .own .notes {
