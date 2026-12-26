@@ -10,6 +10,8 @@ type Stack = {
   own: boolean;
   files: File[];
   forms: Form[];
+  /** Forms that were taken out, for the answers on them that settle something on the others. */
+  gone: Form[];
   problems: Problem[];
   joined: Joined[];
   /** What happened with the last files, when somebody has to know. */
@@ -27,6 +29,7 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
   const fresh = (): Stack => ({
     own: false,
     files: [],
+    gone: [],
     problems: [],
     joined: [],
     forms: samples.map(({ file, fields }) => ({
@@ -54,7 +57,7 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
   const input = useRef<HTMLInputElement>(null);
 
   // An answer changes a form in its place, and every answer is a step.
-  const { tables, note } = useMemo(() => toTables(stack.forms), [stack, steps]);
+  const { tables, note } = useMemo(() => toTables(stack.forms, stack.gone), [stack, steps]);
   const open = tables.flatMap((table, kind) => table.doubts.map((doubt) => ({ table, kind, doubt })));
   const next = stack.joined[0] ? undefined : open[skipped % Math.max(1, open.length)];
   const kind = turned.kind ?? next?.kind ?? 0;
@@ -93,14 +96,25 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
 
   function remove(file: File) {
     const files = stack.files.filter((one) => one !== file);
-    const gone = new Set(stack.forms.flatMap(({ from, fields }) => (from === file ? fields : [])));
-    const kept = steps.map((step) => step.filter(({ field }) => !gone.has(field))).filter(({ length }) => length);
+    const forms = stack.forms.filter(({ from }) => from !== file);
+    const gone = [...stack.gone, ...stack.forms.filter(({ from }) => from === file)];
+    const asked = () => toTables(forms, gone).tables.flatMap(({ doubts }) => doubts).length;
+    // An answer goes with its form, unless a question on another form would open again.
+    for (const field of gone.flatMap(({ fields }) => fields.filter(({ answer }) => answer))) {
+      const { answer } = field;
+      const before = asked();
+      field.answer = undefined;
+      if (asked() > before) field.answer = answer;
+    }
+    const lost = new Set(gone.flatMap(({ fields }) => fields.filter(({ answer }) => !answer)));
+    const kept = steps.map((step) => step.filter(({ field }) => !lost.has(field))).filter(({ length }) => length);
     if (!unsaved()) saved.current = kept;
     setSteps(kept);
     setStack({
       ...stack,
       files,
-      forms: stack.forms.filter(({ from }) => from !== file),
+      forms,
+      gone,
       problems: stack.problems.filter((one) => one.file !== file.name || files.some(({ name }) => name === file.name)),
       joined: stack.joined.filter(({ from }) => from !== file),
       note: `${file.name} is removed.`,
@@ -147,6 +161,7 @@ export function Tool({ samples, folder }: { samples: Omit<Form, 'from'>[]; folde
       own: true,
       files: as ? before.files : [...before.files, ...news.slice(0, done)],
       forms,
+      gone: before.gone,
       // The copy without a password has come, so nobody has to read about the first one any more.
       problems: [
         ...before.problems.filter(({ file }) => !got.forms.some((form) => form.from.name === file)),

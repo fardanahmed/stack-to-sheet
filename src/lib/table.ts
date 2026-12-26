@@ -34,16 +34,20 @@ export type Table = {
   gaps: Gap[];
 };
 
-/** One table for each kind of form, one row for each file, the columns in the order of the form. */
-export function toTables(forms: Form[]): { tables: Table[]; note: string | null } {
+/**
+ * One table for each kind of form, one row for each file, the columns in the order of the form.
+ * `gone`: forms that were taken out. They have no row, and what was answered on them still counts for the column.
+ */
+export function toTables(forms: Form[], gone: Form[] = []): { tables: Table[]; note: string | null } {
   // Two forms are of the same kind when they have the same fields.
-  const kinds = Map.groupBy(forms, ({ fields }) => JSON.stringify(fields.map(({ name }) => name).sort()));
-  const tables = [...kinds.values()].map(toTable);
+  const kind = ({ fields }: Form) => JSON.stringify(fields.map(({ name }) => name).sort());
+  const out = Map.groupBy(gone, kind);
+  const tables = [...Map.groupBy(forms, kind)].map(([same, forms]) => toTable(forms, out.get(same) ?? []));
   const n = tables.length;
   return { tables, note: n > 1 ? `These are ${n} different forms, so there are ${n} tables.` : null };
 }
 
-function toTable(forms: Form[]): Table {
+function toTable(forms: Form[], gone: Form[]): Table {
   const first = forms[0]!.fields;
   const names = first.map(({ name }) => name);
   const wanted = first.map((field, c) => called(field) ?? `Unnamed box ${c + 1}`);
@@ -61,9 +65,12 @@ function toTable(forms: Form[]): Table {
   const gaps: Gap[] = [];
   first.forEach(({ name }, c) => {
     const column = columns[c]!;
-    const fields = forms.map((form) => form.fields.find((field) => field.name === name)!);
+    const inColumn = (form: Form) => form.fields.find((field) => field.name === name)!;
+    const fields = forms.map(inColumn);
+    const said = gone.map(inColumn).filter(({ answer }) => answer);
     const at: Gap['at'] = [];
-    judge(fields).forEach(({ cell, doubt, none }, r) => {
+    const verdicts = judge([...fields, ...said]).slice(0, fields.length);
+    verdicts.forEach(({ cell, doubt, none }, r) => {
       const [form, field] = [forms[r]!, fields[r]!];
       rows[r]!.cells.push(cell);
       if (doubt) doubts.push({ form, field, row: r, column, ...doubt });

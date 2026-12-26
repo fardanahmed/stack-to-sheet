@@ -372,6 +372,21 @@ test('one answer settles the column', async () => {
   assert.deepEqual(column(forms), ['2026-03-04', '2026-05-06', '2026-07-08']);
 });
 
+test('an answer counts also when its form is taken out, and what the form itself says goes with it', async () => {
+  const without = ([first, ...others]: Parameters<typeof toTables>[0]) => toTables(others, [first!]).tables[0]!;
+  const answered = await stack({ date: ['03/04/2026', '05/06/2026'] });
+  const [first] = only(answered).doubts;
+  first!.field.answer = first!.choices[1];
+  const { rows, doubts } = without(answered);
+  assert.deepEqual([rows.map(({ cells }) => cells[0]!.value), doubts], [['2026-05-06'], []]);
+  // Somebody can answer with four digits for the year, too.
+  const typed = await stack({ date: ['24/03/60', '15/01/61'] });
+  only(typed).doubts[0]!.field.answer = { value: '24/03/2060' };
+  assert.deepEqual(without(typed).doubts, []);
+  const read = await stack({ date: ['24/03/2026', '05/06/2026'] });
+  assert.deepEqual([questions(read), without(read).doubts.length], [[], 1]);
+});
+
 test('what the page shows can have two meanings itself, then there is a second question', async () => {
   const forms = await stack({ date: ['03/04/2026'] }, () => ({ behind: { date: '05/04/2026' } }));
   const [first] = only(forms).doubts;

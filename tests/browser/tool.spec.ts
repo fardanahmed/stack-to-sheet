@@ -283,6 +283,28 @@ test('a form with nothing on it, two tables, and one file that has to go again',
   expect((await rows(page))[0]).toEqual(['0.pdf', 'Ana', '2026-04-03', '1']);
 });
 
+test('one answer for a column holds when the file it was given for has to go', async ({ page }) => {
+  await add(page, [
+    pdf('ana.pdf', await makeForm({ name: 'Ana', total: '1.234' })),
+    pdf('ben.pdf', await makeForm({ name: 'Ben', total: '2.500' })),
+  ]);
+  await expect(status(page)).toHaveText(['2 forms', '0 rows ready', '2 questions']);
+  await button(page, /^1234 /).click();
+  await expect(status(page).last()).toHaveText('no question left');
+  await page.getByLabel('Take one file out').selectOption('ana.pdf');
+  await button(page, 'Remove').click();
+  await expect(status(page)).toHaveText(['1 form', '1 row ready', 'no question left']);
+  await add(page, [pdf('cy.pdf', await makeForm({ name: 'Cy', total: '3.750' }))]);
+  await expect(status(page)).toHaveText(['2 forms', '2 rows ready', 'no question left']);
+  expect(await rows(page)).toEqual([
+    ['ben.pdf', 'Ben', '2500'],
+    ['cy.pdf', 'Cy', '3750'],
+  ]);
+  await button(page, 'Undo the last answer').click();
+  await expect(question(page)).toHaveText('Which “total” goes in the sheet for Ben?');
+  await expect(status(page).last()).toHaveText('2 questions');
+});
+
 test('the opening: rows at once on a phone, one by one when somebody asks, and over when it has run', async ({
   page,
 }) => {
