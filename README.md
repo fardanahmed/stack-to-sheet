@@ -11,7 +11,7 @@ Try it: https://fardanahmed.github.io/stack-to-sheet/
 It looks at the whole column before it asks. A person is asked when
 
 - a date has two meanings and no other form in the stack settles it: 24/03 in one says how 03/04 is meant,
-- a year has two digits and can be in this century or in the last one: 24/03/30 is 2030 or 1930. One answer counts for the column,
+- a year has two digits and can be in this century or in the last one: 24/03/30 is 2030 or 1930,
 - an amount has two meanings, 1.234, and the rest of the column doesn't tell,
 - the file says one thing and the form shows another. That happens when a program changes a PDF and doesn't draw it again,
 - one value is no date, or no amount, and at least half of the column is,
