@@ -108,6 +108,33 @@ test('one answer can settle another, and both may be sent', async () => {
   );
 });
 
+test('a year with two digits is a question for the person, and one answer counts for the column', async () => {
+  const path = await folder({
+    'a.pdf': await makeForm({ Start: '24/03/60' }),
+    'b.pdf': await makeForm({ Start: '15/01/61' }),
+  });
+  const { out } = await call('read_forms', { folder: path });
+  assert.deepEqual(
+    out.tables[0].rows.map(({ cells }: { cells: (string | null)[] }) => cells),
+    [[null], [null]],
+  );
+  assert.deepEqual(out.questions[0], {
+    file: 'a.pdf',
+    column: 'Start',
+    page: 1,
+    why: '24/03/60 can be 24 March 2060 or 24 March 1960.',
+    choices: [
+      { value: '2060-03-24', means: '24 March 2060' },
+      { value: '1960-03-24', means: '24 March 1960' },
+    ],
+  });
+  const answers = [{ file: 'a.pdf', column: 'Start', value: '1960-03-24' }];
+  const done = await call('write_sheet', { folder: path, file: 'a.xlsx', answers });
+  assert.equal(done.out.leftEmpty, 0);
+  const days = [...(await sheet(done.out.written)).matchAll(/<v>(\d+)<\/v>/g)].map(([, day]) => Number(day));
+  assert.deepEqual(days, [21_999, 22_296], '24 March 1960 and 15 January 1961, as Excel counts them');
+});
+
 test('files that can not be read are named, in both tools', async () => {
   const path = await folder({
     'good.pdf': await makeForm({ Name: 'Ann' }),

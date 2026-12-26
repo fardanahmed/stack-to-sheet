@@ -11,6 +11,7 @@ Try it: https://fardanahmed.github.io/stack-to-sheet/
 It looks at the whole column before it asks. A person is asked when
 
 - a date has two meanings and no other form in the stack settles it: 24/03 in one says how 03/04 is meant,
+- a year has two digits and can be in this century or in the last one: 24/03/30 is 2030 or 1930. One answer counts for the column,
 - an amount has two meanings, 1.234, and the rest of the column doesn't tell,
 - the file says one thing and the form shows another. That happens when a program changes a PDF and doesn't draw it again,
 - one value is no date, or no amount, and at least half of the column is,
@@ -52,10 +53,10 @@ The last line is for Claude Code, in PowerShell, bash or zsh. It adds the tools 
 
 Then say: _Put the forms in C:/Users/me/Documents/forms into one sheet._ The new file goes into the same folder, and you can say what it should be called.
 
-|               |                                                                                                    |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| `read_forms`  | The table, the questions with both values and the reason, and the files it could not read, and why |
-| `write_sheet` | Writes an .xlsx beside the forms, with your answers. It refuses while a question has no answer     |
+|               |                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `read_forms`  | The table, the questions with their choices and the reason, and the files it could not read, and why |
+| `write_sheet` | Writes an .xlsx beside the forms, with your answers. It refuses while a question has no answer       |
 
 - **What the forms say goes to your assistant,** and so to the company that runs it. The page is different: there, nothing leaves your browser. The server itself opens no network connection.
 - The assistant is told to ask you and not to choose. The server can't check that, so read the answers in the call to `write_sheet` before you allow it.
@@ -89,7 +90,8 @@ tableCsv(toTables(forms).tables[0]);
 - Only PDFs with form fields. No scans, no printed PDFs, no password, no forms of Adobe LiveCycle that have no normal fields.
 - It can't know that a name is misspelt.
 - The page is compared for text fields, not for lists. A value that the file never draws is an empty place in the picture too.
-- A date needs an English month name or numbers. Two digits for a year are read as Excel does: 29 is 2029, 30 is 1930.
+- A date needs an English month name or numbers. Two digits for a year can mean one up to 99 years ago or 50 ahead: in 2026, 99 is 1999, 26 is 2026, and 30 can be both, so it asks. In a column called date of birth it is up to 110 years ago and never ahead, in one called expiry date or valid until up to 70 ago and 99 ahead.
+- What a person says about 30, or 2031 in another form, counts for the years up to 20 further out. After 2030 it still asks about 65.
 - A column is called what the form calls the field, or what is printed beside it. If neither is clear, it is called "Unnamed box 6": the sixth box on the form.
 - Excel drops the zeros of 00417 when it opens a CSV. The .xlsx keeps them.
 - No storage: close the tab, and answers that were not downloaded are gone. The page warns before that.

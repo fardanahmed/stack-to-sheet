@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { degrees, PDFDict, PDFDocument, PDFName, PDFRadioGroup, StandardFonts, type PDFFont } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { csv } from '../src/lib/csv.ts';
@@ -40,6 +40,8 @@ const only = (forms: Parameters<typeof toTables>[0]) => {
 };
 const column = (forms: Parameters<typeof toTables>[0], c = 0) => only(forms).rows.map(({ cells }) => cells[c]!.value);
 const questions = (forms: Parameters<typeof toTables>[0]) => only(forms).doubts.map(({ says }) => says);
+/** What two digits for a year can mean moves on with the calendar. */
+const in2026 = (t: TestContext) => t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-26') });
 
 // What the page promises, sentence by sentence.
 
@@ -59,6 +61,34 @@ test('03/04/2026: 3 April or 4 March? Another form in the stack says 24/03, so i
   // One wrote it this way and one the other way: that settles nothing.
   const mixed = await stack({ date: ['03/04/2026', '03/24/2026', '24/03/2026'] });
   assert.deepEqual(questions(mixed), ['03/04/2026 can be 3 April 2026 or 4 March 2026.']);
+});
+
+test('24/03/30: in 2030 or in 1930? It asks once in each column, and the answer counts for the others', async (t) => {
+  in2026(t);
+  const forms = await stack({
+    delivered: ['24/03/30', '25/03/2026', '31/12/99', '02/05/34'],
+    received: ['15/01/31', '16/01/2026', '28/02/2026', '03/02/45'],
+  });
+  const asked = [
+    '24/03/30 can be 24 March 2030 or 24 March 1930.',
+    '02/05/34 can be 2 May 2034 or 2 May 1934.',
+    '15/01/31 can be 15 January 2031 or 15 January 1931.',
+    '03/02/45 can be 3 February 2045 or 3 February 1945.',
+  ];
+  assert.deepEqual(questions(forms), asked);
+  const [delivered, , received] = only(forms).doubts;
+  delivered!.field.answer = delivered!.choices[0];
+  assert.deepEqual(questions(forms), asked.slice(2));
+  received!.field.answer = received!.choices[1];
+  assert.deepEqual(questions(forms), []);
+  assert.deepEqual(column(forms, 0), ['2030-03-24', '2026-03-25', '1999-12-31', '2034-05-02']);
+  assert.deepEqual(column(forms, 1), ['1931-01-15', '2026-01-16', '2026-02-28', '1945-02-03']);
+  // Files that come later follow it, and an answer that is changed takes the others with it.
+  forms.push(...(await stack({ delivered: ['01/02/33'], received: ['01/02/33'] })));
+  assert.deepEqual([questions(forms), column(forms, 0)[4], column(forms, 1)[4]], [[], '2033-02-01', '1933-02-01']);
+  delivered!.field.answer = delivered!.choices[1];
+  assert.deepEqual(questions(forms), []);
+  assert.deepEqual(column(forms, 0), ['1930-03-24', '2026-03-25', '1999-12-31', '1934-05-02', '1933-02-01']);
 });
 
 test('1.234: one thousand or one and a bit? It looks at the rest of the column first', async () => {
@@ -1009,6 +1039,70 @@ test('dates as people write them', async () => {
     only(wrong).doubts[0]!.choices.map(({ value }) => value),
     ['2026-04-03', 'Mon 3 April 2026'],
   );
+});
+
+test('two digits for a year are no question when they can only mean one', async (t) => {
+  in2026(t);
+  const years = async (name: string, ...all: string[]) => {
+    const forms = await stack({ [name]: all.map((year) => `24/03/${year}`) });
+    return only(forms).rows.map(({ cells: [cell] }) => (cell!.is === 'open' ? '?' : cell!.value.slice(0, 4)));
+  };
+  assert.deepEqual(await years('Date', '2030', '1930'), ['2030', '1930']);
+  assert.deepEqual(await years('Date', '26', '27', '76', '77'), ['2026', '?', '?', '1977']);
+  // Nobody is born next year, and somebody of 106 can have a form too.
+  for (const name of ['Date of birth', 'DateOfBirth', 'birth_date', 'DOB'])
+    assert.deepEqual(await years(name, '87', '30', '15', '20'), ['1987', '1930', '2015', '?']);
+  for (const name of ['Expiry date', 'PassportExpires', 'Valid until'])
+    assert.deepEqual(await years(name, '30', '19', '99'), ['2030', '2019', '?']);
+  // The others in the column tell, as far as they can.
+  assert.deepEqual(await years('Date', '30', '2031'), ['2030', '2031']);
+  assert.deepEqual(await years('Date', '30', '1950'), ['1930', '1950']);
+  assert.deepEqual(await years('Date', '30', '1950', '2031'), ['?', '1950', '2031']);
+  assert.deepEqual(await years('Date', '65', '2031'), ['?', '2031']);
+  assert.deepEqual(await years('Date of birth', '22', '1920', '1945'), ['?', '1920', '1945']);
+  // In a column of words nobody needs to know.
+  const words = ['24/03/30', '3 April 30', 'soon', 'ask me', 'no'];
+  assert.deepEqual([questions(await stack({ x: words })), column(await stack({ x: words }))], [[], words]);
+});
+
+test('the page or the file can have the year with four digits, and that settles it', async (t) => {
+  in2026(t);
+  const date = async (file: string, page: string, format: string) => {
+    const options = { behind: { date: file }, format: { date: `AFDate_FormatEx("${format}");` } };
+    const forms = await stack({ date: [page] }, () => options);
+    return [...questions(forms), ...column(forms)];
+  };
+  assert.deepEqual(await date('24/03/30', '24/03/2030', 'dd/mm/yyyy'), ['2030-03-24']);
+  assert.deepEqual(await date('24/03/30', '24/03/1930', 'dd/mm/yyyy'), ['1930-03-24']);
+  assert.deepEqual(await date('24/03/2030', '24/03/30', 'dd/mm/yy'), ['2030-03-24']);
+  assert.deepEqual(await date('24/03/30', '24/03/30', 'dd/mm/yy'), [
+    '24/03/30 can be 24 March 2030 or 24 March 1930.',
+    '24/03/30',
+  ]);
+});
+
+test('the day, the month and the year in doubt are one question, and the weekday goes with the year', async (t) => {
+  in2026(t);
+  const all = '03/04/30 can be 3 April 2030, 4 March 2030, 3 April 1930 or 4 March 1930.';
+  assert.deepEqual(questions(await stack({ date: ['03/04/30'] })), [all]);
+  // One tells the day, another one the year.
+  assert.deepEqual(column(await stack({ date: ['03/04/30', '24/03/2026', '01/01/2031'] })), [
+    '2030-04-03',
+    '2026-03-24',
+    '2031-01-01',
+  ]);
+  // The 24th was a Monday in 1930, and it is a Sunday in 2030. A slip is as likely, so the person decides.
+  const forms = await stack({ date: ['Mon 24/03/30', 'Mon 25/03/30', 'Fri 26/03/30'] });
+  assert.equal(questions(forms)[0], 'Mon 24/03/30 can be 24 March 2030 (a Sunday) or 24 March 1930.');
+  const [first] = only(forms).doubts;
+  first!.field.answer = first!.choices[0];
+  assert.deepEqual(questions(forms), ['Fri 26/03/30: that day is a Tuesday.']);
+  assert.deepEqual(column(forms).slice(0, 2), ['2030-03-24', '2030-03-25']);
+  first!.field.answer = first!.choices[1];
+  assert.deepEqual(questions(forms), [
+    'Mon 25/03/30: that day is a Tuesday.',
+    'Fri 26/03/30: that day is a Wednesday.',
+  ]);
 });
 
 test('a column is one thing: what does not fit is said, never mixed in without a word', async () => {

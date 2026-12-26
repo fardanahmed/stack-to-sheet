@@ -1,14 +1,14 @@
 import type { Cell, Form, FormField } from './forms.ts';
 import { LONGEST, speaks } from './labels.ts';
 import { csv } from './csv.ts';
-import { days, fullYear, say } from './dates.ts';
+import { days, fullYears, say } from './dates.ts';
 
 /**
  * One way to read what somebody wrote. `way` is the habit behind it: the day first, or the comma before the cents.
  * One value often can't tell which habit it was. The other forms in the stack can.
  */
 type Way = 'day' | 'month' | ',' | '.';
-type Reading = { value: string; is: 'date' | 'number'; says: string; way?: Way; weekday?: string };
+type Reading = { value: string; is: 'date' | 'number'; says: string; way?: Way; year?: number; weekday?: string };
 /** `from` is there when the file and the form say two things: which of them says this one. */
 export type Choice = NonNullable<FormField['answer']> & { says: string; from?: 'file' | 'form' };
 /** A question for a person. To answer it, put a choice, or what the person typed, into `field.answer`. */
@@ -46,9 +46,7 @@ export function toTables(forms: Form[]): { tables: Table[]; note: string | null 
 function toTable(forms: Form[]): Table {
   const first = forms[0]!.fields;
   const names = first.map(({ name }) => name);
-  const wanted = first.map(({ name, title, label }, c) =>
-    title.length <= LONGEST && speaks(title) ? title : speaks(name) ? name : (label ?? `Unnamed box ${c + 1}`),
-  );
+  const wanted = first.map((field, c) => called(field) ?? `Unnamed box ${c + 1}`);
   // Two columns that would have the same name both keep the one from the form, or get their place on it.
   const columns = wanted.map((name, c) =>
     wanted.indexOf(name) === wanted.lastIndexOf(name) ? name : speaks(names[c]!) ? names[c]! : `${name} (box ${c + 1})`,
@@ -78,10 +76,25 @@ function toTable(forms: Form[]): Table {
   return { columns, names, rows, doubts, gaps };
 }
 
+type Named = Pick<FormField, 'name' | 'title' | 'label'>;
+
+/** What the form calls a field for people, if it does. */
+const called = ({ name, title, label }: Named) =>
+  title.length <= LONGEST && speaks(title) ? title : speaks(name) ? name : label;
+
 type Verdict = { cell: Cell; doubt?: Pick<Doubt, 'says' | 'choices' | 'at'>; none?: boolean };
 
 /** What people write into a field when there is nothing to say. */
 const nothing = (text: string) => /^(n[/.]?a\.?|none|nil|[-\u2013\u2014]+)$/i.test(text);
+
+/** What all of them have in common, if there is something. */
+const common = <T>(all: T[]) => (new Set(all).size === 1 ? all[0] : undefined);
+
+/** Where a column has 1950, 45 is 1945, and where it has 2040, 45 is 2045. 20 years further out nobody can tell. */
+const beside = (told: number, year: number) =>
+  told < 2000 ? year < 2000 && year >= told - 20 : year >= 2000 && year <= told + 20;
+
+const or = new Intl.ListFormat('en-GB', { type: 'disjunction' });
 
 /** Looks at the whole column first, and asks only about what it can't settle. */
 function judge(fields: FormField[]): Verdict[] {
@@ -89,14 +102,20 @@ function judge(fields: FormField[]): Verdict[] {
     const text = (field.answer ?? field).value;
     return { field, text, readings: read(text, field) };
   });
-  // What can be read in one way only tells how this column is written.
-  const sure = seen.flatMap(({ field, readings }) => {
+  // What can be read in one way only tells how this column is written. 24/03/30 has two years, and the day comes first.
+  const sure = seen.map(({ field, readings }) => {
     // Somebody who says that 03/04 is in April has said it for the column.
     const { answer } = field;
-    const all = answer?.is ? read(field.value, field).filter(({ value }) => value === answer.value) : readings;
-    return all.length === 1 ? all : [];
+    return answer?.is ? read(field.value, field).filter(({ value }) => value === answer.value) : readings;
   });
-  const ways = new Set(sure.flatMap(({ way }) => way ?? []));
+  const ways = new Set(sure.flatMap((all) => common(all.map(({ way }) => way)) ?? []));
+  // 2031 says how 30 is meant, and so does a person. A year that is never in doubt says nothing about one that is, and
+  // somebody born in 1920 nothing about 22: that can be a child.
+  const told = fields.flatMap((field, i) => {
+    const year = common(sure[i]!.map(({ year }) => year));
+    const doubtful = (column?: string) => !!year && fullYears(year % 100, column).length > 1;
+    return doubtful(called(field)) && (field.answer || doubtful()) ? year! : [];
+  });
   const places = ({ value }: Reading) => /\d\.(\d+)/.exec(value)?.[1]!.length;
   // Those who wrote that there is nothing to say don't tell what the column is for.
   const filled = seen.filter(({ field, text }) => text && !field.answer?.is && !nothing(text));
@@ -149,9 +168,16 @@ function judge(fields: FormField[]): Verdict[] {
     if (!text || (codes && !dates)) return { cell: { value: text, is: 'text' } };
     const settled = readings.filter((reading) => reading.way && ways.has(reading.way));
     // Beside 1,050.00 and 2,400.00 the point in 1.234 should be for decimals, but nobody else has three of them.
-    const odd = settled[0] && places(settled[0]) === 3 && !sure.some((other) => places(other) === 3);
-    const [first, second] = settled.length === 1 && !odd ? settled : readings;
-    if (first && second) return ask(`${text} can be ${first.says} or ${second.says}.`, [first, second]);
+    const odd = settled[0] && places(settled[0]) === 3 && !sure.some(([one, two]) => one && !two && places(one) === 3);
+    const written = settled.length && !odd ? settled : readings;
+    const near = written.filter(({ year = 0 }) => told.some((one) => beside(one, year)));
+    const all = near.length ? near : written;
+    const [first] = all;
+    // Which year it is matters between dates only. In a column of words 24/03/30 stays as it is.
+    if (all.length > 1 && (first!.is === kind || new Set(all.map(({ way }) => way)).size > 1)) {
+      const choices = all.map((one) => (one.weekday ? { ...one, says: `${one.says} (a ${one.weekday})` } : one));
+      return ask(`${text} can be ${or.format(choices.map(({ says }) => says))}.`, choices);
+    }
     if (first && (first.is === kind || plain)) {
       if (!first.weekday) return { cell: { value: first.value, is: first.is } };
       return ask(`${text}: that day is a ${first.weekday}.`, [first, { value: text, is: 'text', says: text }]);
@@ -169,17 +195,22 @@ function judge(fields: FormField[]): Verdict[] {
 const asWritten = (value: string, from: Choice['from']): Choice =>
   value ? { value, says: value, from } : { value, is: 'text', says: 'Leave it empty', from };
 
-function read(text: string, { format, shown }: Pick<FormField, 'format' | 'shown'>): Reading[] {
+function read(text: string, field: Named & Pick<FormField, 'format' | 'shown'>): Reading[] {
+  const { format, shown } = field;
   // Two digits, three times, with a hyphen: that is also how a British sort code looks.
   const code = !format && /^\d\d-\d\d-\d\d$/.test(text);
   if (format?.is !== 'number' && !code) {
-    const all = days(text).flatMap(({ y, first, weekday, ...day }): Reading[] => {
-      if (y === undefined || (format?.is === 'date' && first && first !== format.first)) return [];
-      const year = fullYear(y);
-      const value = [String(year).padStart(4, '0'), day.m, day.d].map((n) => String(n).padStart(2, '0')).join('-');
-      return [{ value, is: 'date', says: say({ y: year, ...day }), way: first, weekday }];
-    });
-    if (all.length || format?.is === 'date') return all;
+    const dates = (text: string) =>
+      days(text, called(field)).flatMap(({ y, first, weekday, ...day }): Reading[] => {
+        if (y === undefined || (format?.is === 'date' && first && first !== format.first)) return [];
+        const value = [String(y).padStart(4, '0'), day.m, day.d].map((n) => String(n).padStart(2, '0')).join('-');
+        return [{ value, is: 'date', says: say({ y, ...day }), way: first, year: y, weekday }];
+      });
+    const all = dates(text);
+    // The form wrote the year on the page with four digits, and that settles it.
+    const page = format?.is === 'date' ? shown.filter(({ text }) => /\d{4}/.test(text)) : [];
+    const fits = all.filter(({ value }) => page.some(({ text }) => dates(text).some((one) => one.value === value)));
+    if (all.length || format?.is === 'date') return fits.length ? fits : all;
   }
   const all = amounts(text);
   if (all.length < 2 || format?.is !== 'number') return all;
@@ -240,8 +271,8 @@ function same(field: FormField, shown: string): boolean {
   if (!format || !shown) return false;
   if (format.is === 'number') return amounts(value).some((one) => rounded(size(one.value), shown, format.sign));
   if (format.is === 'date') {
-    const [stored, page] = [value, shown].map((text) => read(text, field)[0]?.value);
-    return !!stored && stored === page;
+    const [stored, page] = [value, shown].map((text) => read(text, field).map(({ value }) => value));
+    return stored!.some((day) => page!.includes(day));
   }
   // 0.5 and 50 %
   if (shown.endsWith('%') && !value.endsWith('%')) return rounded(Number(value) * 100, shown, '.');
